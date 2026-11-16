@@ -1,0 +1,232 @@
+package com.qalab.hisabat
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.Scopes
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+fun Ledger.isEmpty(): Boolean =
+    loaders.isEmpty() && customers.isEmpty() && products.isEmpty() && trips.isEmpty() && pays.isEmpty() && diesel.isEmpty()
+
+/** نسخ احتياطي في قوقل درايف (مجلد التطبيق الخاص appDataFolder) عبر Drive REST */
+object CloudBackup {
+    private const val API = "https://www.googleapis.com"
+
+    data class Info(val id: String, val name: String, val created: String, val size: Long) {
+        fun label(): String {
+            val t = try {
+                java.time.Instant.parse(created).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().toString().replace('T', ' ').take(16)
+            } catch (e: Exception) { created }
+            return t + "  •  " + (size / 1024) + " KB"
+        }
+    }
+
+    /** طلب صلاحية درايف (مجلد التطبيق الخاص) */
+    fun request(): AuthorizationRequest =
+        AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(Scopes.DRIVE_APPFOLDER)))
+            .build()
+
+
+    /** توكن بدون واجهة (لو الحساب مربوط من قبل). يرجّع null لو لازم المستخدم يوافق من جديد */
+    fun silentToken(ctx: Context): String? {
+        val r = Tasks.await(Identity.getAuthorizationClient(ctx).authorize(request()), 30, TimeUnit.SECONDS)
+        return if (r.hasResolution()) null else r.accessToken
+    }
+
+    private fun call(method: String, url: String, token: String, body: ByteArray? = null, ctype: String? = null): ByteArray {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 20000
+        c.readTimeout = 120000
+        c.setRequestProperty("Authorization", "Bearer $token")
+        if (body != null) {
+            c.doOutput = true
+            if (ctype != null) c.setRequestProperty("Content-Type", ctype)
+            c.setFixedLengthStreamingMode(body.size)
+            c.outputStream.use { it.write(body) }
+        }
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+        if (code !in 200..299) throw IOException("Drive $code " + bytes.toString(Charsets.UTF_8).take(160))
+        return bytes
+    }
+
+    fun list(token: String): List<Info> {
+        val url = "$API/drive/v3/files?spaces=appDataFolder&orderBy=" + URLEncoder.encode("createdTime desc", "UTF-8") +
+            "&pageSize=30&fields=" + URLEncoder.encode("files(id,name,createdTime,size)", "UTF-8")
+        val j = JSONObject(call("GET", url, token).toString(Charsets.UTF_8))
+        val a = j.optJSONArray("files") ?: JSONArray()
+        return (0 until a.length()).map { a.getJSONObject(it) }
+            .filter { it.optString("name").startsWith("qalab-") }
+            .map { Info(it.optString("id"), it.optString("name"), it.optString("createdTime"), it.optString("size", "0").toLongOrNull() ?: 0L) }
+    }
+
+    private fun upload(token: String, name: String, data: ByteArray) {
+        val meta = JSONObject().put("name", name).put("parents", JSONArray().put("appDataFolder")).toString().toByteArray(Charsets.UTF_8)
+        val c = URL("$API/upload/drive/v3/files?uploadType=resumable").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 20000
+        c.readTimeout = 60000
+        c.setRequestProperty("Authorization", "Bearer $token")
+        c.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        c.setRequestProperty("X-Upload-Content-Type", "application/gzip")
+        c.setRequestProperty("X-Upload-Content-Length", data.size.toString())
+        c.doOutput = true
+        c.setFixedLengthStreamingMode(meta.size)
+        c.outputStream.use { it.write(meta) }
+        if (c.responseCode !in 200..299) throw IOException("Drive " + c.responseCode)
+        val loc = c.getHeaderField("Location") ?: throw IOException("Drive: no upload location")
+        call("PUT", loc, token, data, "application/gzip")
+    }
+
+    fun download(token: String, id: String): ByteArray = call("GET", "$API/drive/v3/files/$id?alt=media", token)
+
+    private fun delete(token: String, id: String) { call("DELETE", "$API/drive/v3/files/$id", token) }
+
+    fun gunzip(b: ByteArray): String = GZIPInputStream(ByteArrayInputStream(b)).use { it.readBytes() }.toString(Charsets.UTF_8)
+
+    /** يرفع نسخة جديدة ويحتفظ بآخر نسخة واحدة سحابية. يرجّع رسالة الحالة */
+    fun backup(ctx: Context, repo: Repo, token: String): String {
+        val existing = list(token)
+        if (repo.data.isEmpty() && existing.isNotEmpty()) {
+            return "⚠ تخطّيت النسخ: بيانات الجهاز فاضية وفي نسخة سابقة (استرجعها أول)"
+        }
+        val raw = repo.exportJson().toByteArray(Charsets.UTF_8)
+        val bos = ByteArrayOutputStream()
+        GZIPOutputStream(bos).use { it.write(raw) }
+        val name = "qalab-" + nowStr().replace("T", "-").replace(":", "") + ".json.gz"
+        upload(token, name, bos.toByteArray())
+        try {
+            val files = list(token)
+            files.filter { it.name != name }.forEach { delete(token, it.id) }
+        } catch (e: Exception) { }
+        return "✓ آخر نسخة سحابية: " + nowStr().replace('T', ' ')
+    }
+}
+
+/** نسخ محلي في مجلد يختاره المستخدم (أو Downloads) */
+object LocalBackup {
+    fun save(ctx: Context, repo: Repo, prefs: Prefs, auto: Boolean): Boolean {
+        val json = repo.exportJson()
+        val dir = prefs.localDir
+        if (dir.isEmpty()) {
+            if (auto) return false
+            return repo.saveToDownloads(repo.backupName(), json)
+        }
+        return try {
+            val name = if (auto) "qalab-auto-" + java.time.LocalDate.now().dayOfWeek.value + ".json" else repo.backupName()
+            val resolver = ctx.contentResolver
+            val tree = Uri.parse(dir)
+            val docId = DocumentsContract.getTreeDocumentId(tree)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, docId)
+            if (auto) {
+                val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+                resolver.query(
+                    children,
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    null, null, null
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        if (c.getString(1) == name) {
+                            DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)))
+                        }
+                    }
+                }
+            }
+            val doc = DocumentsContract.createDocument(resolver, parent, "application/json", name) ?: return false
+            resolver.openOutputStream(doc)!!.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            true
+        } catch (e: Exception) { false }
+    }
+}
+
+/** جدولة النسخ التلقائي السحابي: يومياً الساعة 9:00 صباحاً */
+object AutoBackup {
+    private const val HOUR = 9
+    private const val MINUTE = 0
+
+    fun cancel(ctx: Context) {
+        WorkManager.getInstance(ctx).apply {
+            cancelUniqueWork("auto_backup")
+            // تنظيف أي عمل قديم من النسخة السابقة (نسخ عند الخروج)
+            cancelUniqueWork("auto_backup_exit")
+        }
+    }
+
+    /**
+     * يجدول نسخة الغد (أو اليوم إذا لم يمضِ وقت 9:00 بعد).
+     * afterRun = true تعني أن النسخة الحالية نجحت، فننتقل لليوم التالي.
+     */
+    fun schedule(ctx: Context, p: Prefs, afterRun: Boolean, replace: Boolean) {
+        val wm = WorkManager.getInstance(ctx)
+        if (!p.autoBackup || !p.cloudLinked) { cancel(ctx); return }
+        val now = java.time.LocalDateTime.now()
+        var t = now.withHour(HOUR).withMinute(MINUTE).withSecond(0).withNano(0)
+        if (afterRun || !t.isAfter(now)) t = t.plusDays(1)
+        var delay = java.time.Duration.between(now, t).toMinutes()
+        if (delay < 1) delay = 1
+        val req = OneTimeWorkRequestBuilder<BackupWorker>()
+            .setInitialDelay(delay, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            // لو فشل الرفع (شبكة ضعيفة/انقطاع) يعيد المحاولة بفواصل متزايدة حتى ينجح
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+            .build()
+        wm.enqueueUniqueWork("auto_backup", if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, req)
+    }
+}
+
+class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext
+        val p = Prefs(app)
+        if (!p.autoBackup) return Result.success()
+        val repo = Repo(app)
+        var retry = false
+        try {
+            if (p.cloudLinked) {
+                val t = withContext(Dispatchers.IO) { CloudBackup.silentToken(app) }
+                if (t == null) {
+                    p.setStatus("⚠ لازم تفعيل النسخ التلقائي من جديد (افتح الإعدادات)")
+                } else {
+                    val m = withContext(Dispatchers.IO) { CloudBackup.backup(app, repo, t) }
+                    p.setStatus(m)
+                }
+            }
+        } catch (e: Exception) {
+            // غالباً انقطاع إنترنت أثناء الرفع: WorkManager سيعيد المحاولة تلقائياً
+            p.setStatus("⚠ فشل النسخ السحابي: " + (e.message ?: "تحقق من الاتصال"))
+            retry = true
+        }
+        if (retry) return Result.retry()
+        // نقرأ الإعدادات من جديد حتى لو أوقف المستخدم النسخ أثناء تنفيذ العامل
+        AutoBackup.schedule(app, Prefs(app), afterRun = true, replace = true)
+        return Result.success()
+    }
+}

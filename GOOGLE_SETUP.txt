@@ -1,0 +1,22 @@
+إعداد النسخ الاحتياطي عبر Google Drive (مرة واحدة)
+=================================================
+اسم الحزمة (Package name):  com.qalab.hisabat
+
+1) افتح https://console.cloud.google.com وسجّل بنفس بريدك، ثم:  Select a project > New project  (اسمو مثلا Qalab) > Create.
+2) APIs & Services > Library > فعّل "Google Drive API" و "Gmail API".
+3) APIs & Services > OAuth consent screen (أو Google Auth platform):
+   - User type: External > Create.
+   - اكتب اسم التطبيق وبريدك (دعم + مطوّر).
+   - Scopes: ضيف  .../auth/drive.appdata  و  email  و  .../auth/gmail.send  (لإرسال كود استعادة الرمز).
+   - Test users: ضيف بريدك (وأي بريد تاني هتستخدمو).
+   - (اختياري) Publish app: عشان ما تنتهي صلاحية الموافقة كل 7 أيام في وضع Testing.
+4) الحصول على البصمة SHA-1:
+   Android Studio > Gradle (على اليمين) > app > Tasks > android > signingReport > دبل كليك،
+   وانسخ SHA1 تحت Variant: debug.
+5) APIs & Services > Credentials > Create credentials > OAuth client ID:
+   - Application type: Android
+   - Package name: com.qalab.hisabat
+   - SHA-1: الصق البصمة
+   > Create.
+   لو بنيت نسخة Release بتوقيع مختلف، أنشئ OAuth client تاني بالبصمة بتاعتها.
+6) ما في ملف يتضاف للمشروع. ركّب التطبيق وافتح الإعدادات > ربط حساب قوقل.

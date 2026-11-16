@@ -1,0 +1,32 @@
+# Gradle
+.gradle/
+build/
+.gradle-cache/
+
+# Kotlin
+.kotlin/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.externalNativeBuild/
+.cxx/
+.navigation/
+
+# Local config / secrets (never commit)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,208 @@
+package com.qalab.hisabat
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.google.android.gms.auth.api.identity.Identity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class CloudActions {
+    var busy by mutableStateOf(false)
+    /** تشغيل/إيقاف النسخ التلقائي اليومي (يطلب صلاحية قوقل عند التشغيل) */
+    var setAuto: (Boolean) -> Unit = {}
+    /** استرجاع آخر نسخة سحابية (يطلب صلاحية قوقل) */
+    var restore: () -> Unit = {}
+}
+
+/**
+ * يدير صلاحية قوقل والنسخ التلقائي والاسترجاع.
+ * الحساب المستخدم هو نفسه بريد التسجيل، فلا يوجد ربط/فك ربط أو نسخ يدوي.
+ */
+@Composable
+fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val actions = remember { CloudActions() }
+    var pending by remember { mutableStateOf<Pending?>(null) }
+    // auto = تفعيل النسخ التلقائي، restore = استرجاع نسخة
+    var purpose by remember { mutableStateOf("") }
+    var askRestore by remember { mutableStateOf(false) }
+
+    fun handleToken(t: String) {
+        val job = purpose
+        scope.launch {
+            actions.busy = true
+            try {
+                if (prefs.ownerEmail.isNotBlank()) prefs.updateCloudEmail(prefs.ownerEmail)
+                when (job) {
+                    "auto" -> {
+                        prefs.updateAutoBackup(true)
+                        AutoBackup.schedule(ctx, prefs, afterRun = false, replace = true)
+                        prefs.setStatus("✓ النسخ التلقائي مفعّل يومياً 9:00 صباحاً")
+                    }
+                    "restore" -> {
+                        val list = withContext(Dispatchers.IO) { CloudBackup.list(t) }
+                        if (list.isEmpty()) {
+                            prefs.setStatus("ما في نسخة سحابية في حسابك")
+                            toast(ctx, "ما في نسخة سحابية في حسابك")
+                        } else {
+                            val p = withContext(Dispatchers.IO) {
+                                val text = CloudBackup.gunzip(CloudBackup.download(t, list.first().id))
+                                repo.parseBackup(text)
+                            }
+                            if (p == null) toast(ctx, "النسخة السحابية غير صالحة") else pending = p
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (job == "auto") prefs.updateAutoBackup(false)
+                prefs.setStatus("⚠ " + (e.message ?: "فشل"))
+            }
+            purpose = ""
+            actions.busy = false
+        }
+    }
+
+    val authLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        try {
+            val r = Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(res.data)
+            val t = r.accessToken
+            if (t != null) {
+                handleToken(t)
+            } else {
+                if (purpose == "auto") prefs.updateAutoBackup(false)
+                purpose = ""
+                actions.busy = false
+                prefs.setStatus("⚠ ما وصل توكن من قوقل")
+            }
+        } catch (e: Exception) {
+            if (purpose == "auto") prefs.updateAutoBackup(false)
+            purpose = ""
+            actions.busy = false
+            val apiEx = e as? com.google.android.gms.common.api.ApiException
+            val msg = when (apiEx?.statusCode) {
+                10 -> "كود 10 (DEVELOPER_ERROR): بصمة SHA-1 غير مسجلة في Google Cloud Console لنفس اسم الحزمة com.qalab.hisabat"
+                12500 -> "كود 12500: تأكد من تفعيل Google Drive API وإضافة البريد في Test Users في Google Cloud Console"
+                else -> e.message ?: e.toString()
+            }
+            prefs.setStatus("⚠ ما اكتملت الصلاحية: $msg")
+        }
+    }
+
+    fun startAuth(p: String) {
+        purpose = p
+        actions.busy = true
+        Identity.getAuthorizationClient(ctx).authorize(CloudBackup.request())
+            .addOnSuccessListener { r ->
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) {
+                    authLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                } else {
+                    val t = r.accessToken
+                    if (t != null) {
+                        handleToken(t)
+                    } else {
+                        if (p == "auto") prefs.updateAutoBackup(false)
+                        purpose = ""
+                        actions.busy = false
+                    }
+                }
+            }
+            .addOnFailureListener { e ->
+                if (p == "auto") prefs.updateAutoBackup(false)
+                purpose = ""
+                actions.busy = false
+                val apiEx = e as? com.google.android.gms.common.api.ApiException
+                val msg = when (apiEx?.statusCode) {
+                    10 -> "كود 10 (DEVELOPER_ERROR): بصمة SHA-1 غير مسجلة في Google Cloud Console لنفس اسم الحزمة com.qalab.hisabat"
+                    12500 -> "كود 12500: تأكد من تفعيل Google Drive API وإضافة البريد في Test Users في Google Cloud Console"
+                    else -> e.message ?: e.toString()
+                }
+                prefs.setStatus("⚠ فشل الاتصال بقوقل: $msg")
+            }
+    }
+
+    SideEffect {
+        actions.setAuto = { on ->
+            if (on) {
+                startAuth("auto")
+            } else {
+                prefs.updateAutoBackup(false)
+                AutoBackup.cancel(ctx)
+                prefs.setStatus("تم إيقاف النسخ التلقائي")
+            }
+        }
+        actions.restore = { startAuth("restore") }
+    }
+
+    // عند الدخول من جهاز جديد (بيانات فاضية) نعرض خيار الاسترجاع مرة واحدة فقط
+    LaunchedEffect(AppState.loggedIn, prefs.restoreAsked, prefs.restoreDone) {
+        if (!AppState.loggedIn) {
+            askRestore = false
+        } else if (!prefs.restoreDone && !prefs.restoreAsked && repo.data.isEmpty()) {
+            askRestore = true
+            prefs.markRestoreAsked()
+        }
+    }
+
+    content(actions)
+
+    if (askRestore) {
+        AlertDialog(
+            onDismissRequest = { askRestore = false },
+            title = { Text("استرجاع النسخة السحابية") },
+            text = {
+                Text(
+                    "يبدو أن هذا جهاز جديد. هل تريد استرجاع بياناتك من النسخة السحابية المرتبطة ببريدك؟\n\n" +
+                        prefs.ownerEmail
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { askRestore = false; actions.restore() }) { Text("استرجاع") }
+            },
+            dismissButton = { TextButton(onClick = { askRestore = false }) { Text("لاحقاً") } }
+        )
+    }
+
+    pending?.let { p ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("قبول استعادة النسخة السحابية") },
+            text = {
+                Text(
+                    "تم العثور على نسخة احتياطية في حسابك تحتوي على: " +
+                        "${p.ledger.trips.size} شحنة، ${p.ledger.loaders.size} لودر، ${p.ledger.customers.size} زبون، " +
+                        "${p.ledger.products.size} صنف، ${p.ledger.diesel.size} سجل مصروفات، ${p.images.size} صورة.\n\n" +
+                        "هل ترغب في استعادتها الآن؟ (الاستعادة ستستبدل البيانات الحالية)."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        // الاستعادة (كتابة الصور + البيانات) خارج خيط الواجهة
+                        withContext(Dispatchers.IO) { repo.restore(p) }
+                        prefs.markRestored()
+                        pending = null
+                        prefs.setStatus("✓ تم الاسترجاع بنجاح")
+                        toast(ctx, "تمت الاستعادة بنجاح")
+                    }
+                }) { Text("قبول الاستعادة") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("عدم الاستعادة") } }
+        )
+    }
+}
