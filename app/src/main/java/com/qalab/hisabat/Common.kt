@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -131,7 +132,11 @@ fun formatTsWithDay(ts: String, showTime: Boolean = true): String {
 }
 
 @Composable
-fun Page(content: LazyListScope.() -> Unit) {
+fun Page(
+    modifier: Modifier = Modifier,
+    topPadding: Dp = 20.dp,
+    content: LazyListScope.() -> Unit
+) {
     val state = rememberLazyListState()
     val scrolling = state.isScrollInProgress
     val scaleAnim by animateFloatAsState(
@@ -141,10 +146,10 @@ fun Page(content: LazyListScope.() -> Unit) {
     )
     LazyColumn(
         state = state,
-        modifier = Modifier.fillMaxSize().graphicsLayer {
+        modifier = modifier.fillMaxSize().graphicsLayer {
             scaleY = scaleAnim
         },
-        contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 20.dp, top = topPadding, end = 20.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )

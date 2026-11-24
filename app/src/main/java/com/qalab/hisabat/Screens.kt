@@ -134,6 +134,7 @@ fun SectionHeader(
 }
 
 // ---------------- الرئيسية ----------------
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
     LaunchedEffect(Unit) { prefs.reloadCloud() }
@@ -151,6 +152,14 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
     val toPay = remember(d.loaders, d.trips, d.pays, d.adjustments) {
         d.loaders.map { it.name to (d.due("loader", it.id) - d.paid("loader", it.id)) }
             .filter { it.second > 0.5 }.sortedByDescending { it.second }
+    }
+    // طلبات غير مكتملة أسعارها القديمة مختلفة عن سعر الصنف الحالي
+    val staleOrders = remember(d.orders, d.products) {
+        d.orders.filter { o ->
+            d.products.firstOrNull { it.id == o.product }?.let { p ->
+                p.buy != o.buy || p.sell != o.sell
+            } ?: false
+        }
     }
 
     var editingOrder by remember { mutableStateOf<String?>(null) }
@@ -176,152 +185,205 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
         currentWeekTrips.groupBy { it.ts.take(10) }.entries.sortedByDescending { it.key }
     }
 
-    Page {
-        item { AppHeader("الرئيسية", onSettingsClick) }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat("إجمالي المبيعات", fmtc(sales), Modifier.weight(1f))
-                Stat("تكلفة اللوادر", fmtc(cost), Modifier.weight(1f))
-                Stat("صافي الأرباح", fmtc(net), Modifier.weight(1f), if (net < 0) badColor() else goodColor())
-            }
-        }
-        if (prefs.autoBackup && prefs.cloudStatus.startsWith("⚠")) {
-            item { Panel { Text("النسخ التلقائي: " + prefs.cloudStatus, color = badColor(), style = MaterialTheme.typography.bodySmall) } }
-        }
-
-        // كروت المستحقات ومصاريف التشغيل
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Card(
-                    modifier = Modifier.weight(1f).clickable { showToCollectDialog = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Column(Modifier.padding(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("الزبائن (المستحقات)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = goodColor())
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(fmtc(toCollect.sumOf { it.second }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = goodColor(), maxLines = 1)
-                        Text("${toCollect.size} زبون", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(
-                    modifier = Modifier.weight(1f).clickable { showToPayDialog = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Column(Modifier.padding(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("اللوادر (المطالبات)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = badColor())
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(fmtc(toPay.sumOf { it.second }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = badColor(), maxLines = 1)
-                        Text("${toPay.size} لودر", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Card(
-                    modifier = Modifier.weight(1f).clickable { showOperatingExpensesDialog = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Column(Modifier.padding(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("مصاريف التشغيل", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = badColor())
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(fmtc(dz), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = badColor(), maxLines = 1)
-                        Text("${d.diesel.size} عملية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-
-        // قسم غير مكتملة مع زر "+ شحنة"
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionHeader(Icons.Filled.Notifications, "غير مكتملة", "${d.orders.size}", badColor())
-                Button(
-                    onClick = { editingOrder = "" },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("شحنة")
-                }
-            }
-        }
-
-        if (d.orders.isEmpty()) {
-            item {
-                Panel {
-                    Text("ما في طلبات مسجلة حالياً", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else {
-            items(d.orders.sortedByDescending { it.ts }, key = { it.id }) { o ->
-                OrderCard(repo, o, prefs)
-            }
-        }
-
-        // قسم آخر الشحنات مع أزرار "السابقة" و "المحذوفات"
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionHeader(Icons.Filled.LocalShipping, "آخر الشحنات (هذا الأسبوع)", "${currentWeekTrips.size}", MaterialTheme.colorScheme.primary)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { showAllTrips = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ListAlt, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("السابقة (${d.trips.size})")
-                    }
-                    OutlinedButton(
-                        onClick = { showTrash = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Filled.DeleteSweep, null, tint = badColor(), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("المحذوفات", color = badColor())
-                    }
-                }
-            }
-        }
-
-        if (currentWeekTrips.isEmpty()) {
-            item {
-                Panel {
-                    Text("ما في شحنات مسجلة هذا الأسبوع (من السبت للجمعة)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else {
-            groupedTrips.forEach { (dateStr, tripsForDate) ->
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(16.dp))
+        AppHeader("الرئيسية", onSettingsClick)
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.weight(1f)) {
+            Page(topPadding = 0.dp) {
                 item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = formatDateWithDay(dateStr),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Stat("إجمالي المبيعات", fmtc(sales), Modifier.weight(1f))
+                        Stat("تكلفة اللوادر", fmtc(cost), Modifier.weight(1f))
+                        Stat("صافي الأرباح", fmtc(net), Modifier.weight(1f), if (net < 0) badColor() else goodColor())
                     }
                 }
-                items(tripsForDate, key = { it.id }) { t ->
-                    TripCard(repo, t, prefs = prefs)
+                if (prefs.autoBackup && prefs.cloudStatus.startsWith("⚠")) {
+                    item { Panel { Text("النسخ التلقائي: " + prefs.cloudStatus, color = badColor(), style = MaterialTheme.typography.bodySmall) } }
+                }
+
+                // كروت المستحقات ومصاريف التشغيل (مثبّتة تحت الهيدر)
+                stickyHeader {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(bottom = 8.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { showToCollectDialog = true },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("الزبائن (المستحقات)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = goodColor())
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(fmtc(toCollect.sumOf { it.second }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = goodColor(), maxLines = 1)
+                                    Text("${toCollect.size} زبون", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { showToPayDialog = true },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("اللوادر (المطالبات)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = badColor())
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(fmtc(toPay.sumOf { it.second }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = badColor(), maxLines = 1)
+                                    Text("${toPay.size} لودر", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Card(
+                                modifier = Modifier.weight(1f).clickable { showOperatingExpensesDialog = true },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("مصاريف التشغيل", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = badColor())
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(fmtc(dz), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = badColor(), maxLines = 1)
+                                    Text("${d.diesel.size} عملية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // قسم غير مكتملة مع زر "+ شحنة"
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SectionHeader(Icons.Filled.Notifications, "غير مكتملة", "${d.orders.size}", badColor())
+                        Button(
+                            onClick = { editingOrder = "" },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("شحنة")
+                        }
+                    }
+                }
+
+                // تنبيه أحمر: طلبات غير مكتملة أسعارها القديمة مختلفة عن سعر الصنف الحالي
+                if (staleOrders.isNotEmpty()) {
+                    item {
+                        Surface(
+                            color = badColor().copy(alpha = 0.12f),
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Filled.Warning, null, tint = badColor(), modifier = Modifier.size(18.dp))
+                                Text(
+                                    "تغيّرت أسعار ${staleOrders.size} طلبية غير مكتملة",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = badColor(),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        repo.edit { l ->
+                                            l.copy(orders = l.orders.map { o ->
+                                                val p = l.products.firstOrNull { it.id == o.product }
+                                                if (p != null && (p.buy != o.buy || p.sell != o.sell)) {
+                                                    o.copy(buy = p.buy, sell = p.sell)
+                                                } else o
+                                            })
+                                        }
+                                        toast(ctx, "تمت مزامنة أسعار الطلبات")
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("مزامنة الان", color = badColor(), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (d.orders.isEmpty()) {
+                    item {
+                        Panel {
+                            Text("ما في طلبات مسجلة حالياً", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else {
+                    items(d.orders.sortedByDescending { it.ts }, key = { it.id }) { o ->
+                        OrderCard(repo, o, prefs)
+                    }
+                }
+
+                // قسم آخر الشحنات مع أزرار "السابقة" و "المحذوفات"
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SectionHeader(Icons.Filled.LocalShipping, "آخر الشحنات (هذا الأسبوع)", "${currentWeekTrips.size}", MaterialTheme.colorScheme.primary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { showAllTrips = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ListAlt, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("السابقة (${d.trips.size})")
+                            }
+                            OutlinedButton(
+                                onClick = { showTrash = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Filled.DeleteSweep, null, tint = badColor(), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("المحذوفات", color = badColor())
+                            }
+                        }
+                    }
+                }
+
+                if (currentWeekTrips.isEmpty()) {
+                    item {
+                        Panel {
+                            Text("ما في شحنات مسجلة هذا الأسبوع (من السبت للجمعة)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } else {
+                    groupedTrips.forEach { (dateStr, tripsForDate) ->
+                        item {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = formatDateWithDay(dateStr),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        items(tripsForDate, key = { it.id }) { t ->
+                            TripCard(repo, t, prefs = prefs)
+                        }
+                    }
                 }
             }
         }
