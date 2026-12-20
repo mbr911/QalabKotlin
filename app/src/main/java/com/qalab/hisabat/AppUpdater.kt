@@ -24,7 +24,8 @@ data class AppUpdate(
     val version: String,
     val notes: String,
     val apkUrl: String,
-    val fileName: String
+    val fileName: String,
+    val sha256: String
 )
 
 object AppUpdater {
@@ -59,17 +60,19 @@ object AppUpdater {
             val assets = json.optJSONArray("assets") ?: return@withContext null
             var apkUrl = ""
             var fileName = ""
+            var sha256 = ""
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
                 if (name.endsWith(".apk", ignoreCase = true)) {
                     apkUrl = asset.optString("browser_download_url")
                     fileName = name
+                    sha256 = asset.optString("digest").removePrefix("sha256:").trim()
                     break
                 }
             }
             if (apkUrl.isBlank()) throw IllegalStateException("الإصدار الجديد ما مرفق معاه ملف APK")
-            AppUpdate(tag, json.optString("body"), apkUrl, fileName)
+            AppUpdate(tag, json.optString("body"), apkUrl, fileName, sha256)
         } finally {
             connection.disconnect()
         }
@@ -80,7 +83,8 @@ object AppUpdater {
             .setInputData(workDataOf(
                 AppUpdateWorker.KEY_URL to update.apkUrl,
                 AppUpdateWorker.KEY_FILE_NAME to update.fileName,
-                AppUpdateWorker.KEY_VERSION to update.version
+                AppUpdateWorker.KEY_VERSION to update.version,
+                AppUpdateWorker.KEY_SHA256 to update.sha256
             ))
             .setConstraints(
                 Constraints.Builder()
