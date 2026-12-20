@@ -21,6 +21,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 class AppUpdateWorker(
@@ -32,9 +33,11 @@ class AppUpdateWorker(
         val url = inputData.getString(KEY_URL) ?: return@withContext Result.failure()
         val fileName = inputData.getString(KEY_FILE_NAME) ?: "qalab-update.apk"
         val version = inputData.getString(KEY_VERSION) ?: ""
+        val expectedSha256 = inputData.getString(KEY_SHA256).orEmpty()
+        val safeFileName = File(fileName).name
         val directory = File(applicationContext.filesDir, "updates").apply { mkdirs() }
-        val partFile = File(directory, "$fileName.part")
-        val finalFile = File(directory, fileName)
+        val partFile = File(directory, "$safeFileName.part")
+        val finalFile = File(directory, safeFileName)
 
         try {
             setForeground(foregroundInfo(version, 0, -1L, "جارٍ الاتصال"))
@@ -104,6 +107,22 @@ class AppUpdateWorker(
                         return@withContext Result.failure(workDataOf(KEY_ERROR to "الملف المستلم ليس ملف APK صالحاً"))
                     }
                 }
+                if (expectedSha256.isNotBlank()) {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    partFile.inputStream().use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                        partFile.delete()
+                        return@withContext Result.failure(workDataOf(KEY_ERROR to "فشل التحقق من سلامة ملف التحديث"))
+                    }
+                }
                 if (finalFile.exists()) finalFile.delete()
                 if (!partFile.renameTo(finalFile)) {
                     partFile.copyTo(finalFile, overwrite = true)
@@ -159,6 +178,7 @@ class AppUpdateWorker(
         const val KEY_URL = "update_url"
         const val KEY_FILE_NAME = "update_file_name"
         const val KEY_VERSION = "update_version"
+        const val KEY_SHA256 = "update_sha256"
         const val KEY_DOWNLOADED = "downloaded_bytes"
         const val KEY_TOTAL = "total_bytes"
         const val KEY_FILE_PATH = "downloaded_file_path"
