@@ -1828,15 +1828,16 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
         Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f)) {
             Page(topPadding = 0.dp) {
-            AccountHeader(
+                item {
+                    AccountHeader(
                 prefs,
                 canBio = can,
                 onEdit = { showProfile = true },
                 onLogout = { AppState.loggedIn = false }
-            )
-        }
-
-        item {
+                    )
+                }
+        
+                item {
             UpdateSettingsCard()
         }
 
@@ -2497,7 +2498,8 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
         Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f)) {
             Page(topPadding = 0.dp) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
                     modifier = Modifier.weight(1f).clickable { showAddFuel = true },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -2527,11 +2529,11 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
                     }
                 }
             }
-        }
-        item {
-            Spacer(Modifier.height(8.dp))
-            ProfitCalcCard(repo)
-        }
+                }
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    ProfitCalcCard(repo)
+                }
             }
         }
     }
