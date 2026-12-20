@@ -336,7 +336,7 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
                 .height(28.dp)
                 .clip(CircleShape)
                 .background(if (checked) colors.primary.copy(alpha = 0.22f) else colors.surfaceVariant.copy(alpha = 0.55f))
-                .border(1.dp, if (checked) colors.primary else colors.outlineVariant, CircleShape)
+                .border(0.6.dp, if (checked) colors.primary else colors.outlineVariant, CircleShape)
                 .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
         ) {
             Box(
