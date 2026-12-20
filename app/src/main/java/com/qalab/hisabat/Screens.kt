@@ -1822,7 +1822,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
     }
 
     Page {
-        item { AppHeader("الإعدادات", modifier = Modifier.padding(horizontal = 16.dp)) }
+        item { AppHeader("الإعدادات") }
         item {
             AccountHeader(
                 prefs,
@@ -2416,7 +2416,7 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
     val totalOther = remember(d.diesel) { d.diesel.filter { !it.isDiesel }.sumOf { it.amount } }
 
     Page {
-        item { AppHeader("المصروفات", onSettingsClick, modifier = Modifier.padding(horizontal = 16.dp)) }
+        item { AppHeader("المصروفات", onSettingsClick) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
