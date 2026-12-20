@@ -1823,6 +1823,10 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
         }
 
         item {
+            UpdateSettingsCard()
+        }
+
+        item {
             SettingsSection("المظهر والخط", "appearance", expandedSection, onToggle = { expandedSection = if (expandedSection == "appearance") "" else "appearance" }) {
                 listOf("system" to "حسب النظام", "light" to "فاتح", "dark" to "داكن", "material" to "ألوان خلفية الجوال")
                     .forEach { (k, t) -> Radio(t, prefs.theme == k) { prefs.updateTheme(k) } }
@@ -1971,6 +1975,87 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
 
     if (showProfile) {
         EditProfileDialog(prefs) { showProfile = false }
+    }
+}
+
+
+/** Check GitHub Releases and offer a user-confirmed APK update. */
+@Composable
+fun UpdateSettingsCard() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<AppUpdate?>(null) }
+    var message by remember { mutableStateOf("تحقق من وجود إصدار جديد") }
+    var error by remember { mutableStateOf(false) }
+    val currentVersion = remember {
+        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.2" }
+        catch (_: Exception) { "1.2" }
+    }
+
+    fun checkUpdate() {
+        if (checking) return
+        checking = true
+        error = false
+        message = "جارٍ البحث عن تحديثات..."
+        scope.launch {
+            try {
+                update = AppUpdater.check(ctx)
+                message = if (update == null) "التطبيق محدّث — الإصدار $currentVersion" else "يتوفر إصدار جديد: ${update!!.version}"
+            } catch (e: Exception) {
+                update = null
+                error = true
+                message = e.message ?: "تعذر فحص التحديثات"
+            } finally {
+                checking = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { checkUpdate() }
+
+    Panel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("تحديث التطبيق", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("الإصدار الحالي: $currentVersion", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(message, style = MaterialTheme.typography.bodySmall,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+        if (update != null) {
+            if (update!!.notes.isNotBlank()) {
+                Text(update!!.notes.take(700), style = MaterialTheme.typography.bodySmall)
+            }
+            Button(
+                onClick = {
+                    if (!AppUpdater.canInstallPackages(ctx)) {
+                        AppUpdater.openInstallPermission(ctx)
+                        toast(ctx, "اسمح لقلاب بتثبيت التطبيقات، وبعدها ارجع واضغط تنزيل التحديث")
+                    } else {
+                        try {
+                            AppUpdater.download(ctx, update!!)
+                            toast(ctx, "بدأ تنزيل التحديث. افتح إشعار التنزيل بعد اكتماله للتثبيت")
+                        } catch (e: Exception) {
+                            toast(ctx, "فشل بدء التنزيل: ${e.message}")
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Filled.Download, null)
+                Spacer(Modifier.width(8.dp))
+                Text("تنزيل وتثبيت الإصدار ${update!!.version}")
+            }
+        } else {
+            OutlinedButton(onClick = { checkUpdate() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Refresh, null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (checking) "جارٍ الفحص..." else "فحص التحديثات")
+            }
+        }
     }
 }
 
