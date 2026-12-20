@@ -67,7 +67,7 @@ object AppUpdater {
                 if (name.endsWith(".apk", ignoreCase = true)) {
                     apkUrl = asset.optString("browser_download_url")
                     fileName = name
-                    sha256 = asset.optString("digest").removePrefix("sha256:").trim()
+                    sha256 = asset.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.trim().orEmpty()
                     break
                 }
             }
