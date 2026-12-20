@@ -78,6 +78,73 @@ object AppUpdater {
         }
     }
 
+    private const val CACHE_PREFS = "qalab_update_cache"
+    private const val CACHE_UPDATE = "latest_update"
+
+    suspend fun checkAndCache(context: Context) {
+        try {
+            val latest = check(context)
+            val prefs = context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            if (latest == null) {
+                prefs.edit().remove(CACHE_UPDATE).apply()
+            } else {
+                val json = JSONObject().apply {
+                    put("version", latest.version)
+                    put("notes", latest.notes)
+                    put("apkUrl", latest.apkUrl)
+                    put("fileName", latest.fileName)
+                    put("sha256", latest.sha256)
+                }
+                prefs.edit().putString(CACHE_UPDATE, json.toString()).apply()
+            }
+        } catch (_: Exception) {
+            // Keep the last successful result when the network is unavailable.
+        }
+    }
+
+    fun cachedUpdate(context: Context): AppUpdate? {
+        val raw = context.applicationContext
+            .getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+            .getString(CACHE_UPDATE, null) ?: return null
+        return try {
+            val json = JSONObject(raw)
+            AppUpdate(
+                version = json.getString("version"),
+                notes = json.optString("notes"),
+                apkUrl = json.getString("apkUrl"),
+                fileName = json.getString("fileName"),
+                sha256 = json.optString("sha256")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun cleanupInstalledUpdate(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val manager = WorkManager.getInstance(context.applicationContext)
+        val info = manager.getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME).get().firstOrNull()
+            ?: return@withContext false
+        if (info.state != androidx.work.WorkInfo.State.SUCCEEDED) return@withContext false
+
+        val targetVersion = info.outputData.getString(AppUpdateWorker.KEY_VERSION).orEmpty()
+        if (targetVersion.isBlank()) return@withContext false
+        val installedVersion = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        } catch (_: Exception) {
+            return@withContext false
+        }
+        if (compareVersions(installedVersion, targetVersion) < 0) return@withContext false
+
+        val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH)
+        if (!path.isNullOrBlank()) {
+            val apk = File(path)
+            apk.delete()
+            File(path + ".part").delete()
+        }
+        manager.pruneWork().result.get()
+        true
+    }
+
     fun download(context: Context, update: AppUpdate) {
         val request = OneTimeWorkRequestBuilder<AppUpdateWorker>()
             .setInputData(workDataOf(
