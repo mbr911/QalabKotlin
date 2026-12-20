@@ -134,7 +134,7 @@ fun formatTsWithDay(ts: String, showTime: Boolean = true): String {
 @Composable
 fun Page(
     modifier: Modifier = Modifier,
-    topPadding: Dp = 20.dp,
+    topPadding: Dp = 16.dp,
     content: LazyListScope.() -> Unit
 ) {
     val state = rememberLazyListState()
@@ -191,10 +191,10 @@ fun KV(k: String, v: String, color: Color = Color.Unspecified) {
 }
 
 @Composable
-fun Field(label: String, value: String, onChange: (String) -> Unit, number: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), phone: Boolean = false) {
+fun Field(label: String, value: String, onChange: (String) -> Unit, number: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), phone: Boolean = false, email: Boolean = false) {
     OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
+        value = if (email) englishDigits(value) else value,
+        onValueChange = { input -> onChange(if (email) englishDigits(input) else input) },
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         label = { Text(label) },
@@ -204,9 +204,20 @@ fun Field(label: String, value: String, onChange: (String) -> Unit, number: Bool
             phone -> ArDigits
             else -> androidx.compose.ui.text.input.VisualTransformation.None
         },
-        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else if (phone) KeyboardOptions(keyboardType = KeyboardType.Phone) else KeyboardOptions.Default
+        keyboardOptions = when {
+            email -> KeyboardOptions(keyboardType = KeyboardType.Email)
+            number -> KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            phone -> KeyboardOptions(keyboardType = KeyboardType.Phone)
+            else -> KeyboardOptions.Default
+        }
     )
 }
+
+private fun englishDigits(value: String): String = value
+    .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
+    .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+    .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4')
+    .replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
 
 @Composable
 fun PinField(label: String, value: String, onChange: (String) -> Unit) {
@@ -313,26 +324,36 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            thumbContent = {
+        val thumbOffset by animateDpAsState(
+            targetValue = if (checked) 25.dp else 3.dp,
+            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+            label = "switchThumbOffset"
+        )
+        Box(
+            Modifier
+                .width(48.dp)
+                .height(28.dp)
+                .clip(CircleShape)
+                .background(if (checked) colors.primary.copy(alpha = 0.22f) else colors.surfaceVariant.copy(alpha = 0.55f))
+                .border(1.dp, if (checked) colors.primary else colors.outlineVariant, CircleShape)
+                .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = thumbOffset)
+                    .size(20.dp)
+                    .background(if (checked) colors.primary else colors.outlineVariant, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Remove,
                     contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = if (checked) colors.onPrimary else colors.onSurfaceVariant
+                    modifier = Modifier.size(11.dp),
+                    tint = if (checked) colors.onPrimary else colors.surface
                 )
-            },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.primary,
-                checkedTrackColor = colors.primary.copy(alpha = 0.22f),
-                checkedBorderColor = colors.primary,
-                uncheckedThumbColor = colors.surfaceVariant,
-                uncheckedTrackColor = colors.surfaceVariant.copy(alpha = 0.55f),
-                uncheckedBorderColor = colors.outlineVariant
-            )
-        )
+            }
+        }
     }
 }
 
