@@ -52,10 +52,19 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Place the title and date on the left, with the app icon on the right.
+        // Keep the app icon on the right and the title/date block on the left in RTL layout.
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(Color(0xFFEDEFF2)),
+            contentAlignment = Alignment.Center
+        ) {
+            LogoImage(Modifier.size(30.dp))
+        }
         Column(
-            modifier = Modifier.weight(1f).padding(end = 12.dp),
-            horizontalAlignment = Alignment.Start,
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -72,15 +81,6 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
                 fontSize = 11.sp,
                 maxLines = 1
             )
-        }
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(Color(0xFFEDEFF2)),
-            contentAlignment = Alignment.Center
-        ) {
-            LogoImage(Modifier.size(30.dp))
         }
     }
 }
