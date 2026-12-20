@@ -2005,7 +2005,7 @@ fun UpdateSettingsCard() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
-    var update by remember { mutableStateOf<AppUpdate?>(null) }
+    var update by remember { mutableStateOf(AppUpdater.cachedUpdate(ctx)) }
     var message by remember { mutableStateOf("تحقق من وجود إصدار جديد") }
     var error by remember { mutableStateOf(false) }
     var downloadState by remember { mutableStateOf<WorkInfo.State?>(null) }
@@ -2084,6 +2084,15 @@ fun UpdateSettingsCard() {
                     .getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME)
                     .get()
                     .firstOrNull()
+            }
+            if (info == null && downloadState == WorkInfo.State.SUCCEEDED) {
+                downloadState = null
+                downloadedFilePath = null
+                downloadedBytes = 0L
+                totalBytes = -1L
+                update = AppUpdater.cachedUpdate(ctx)
+                message = "تم تثبيت التحديث بنجاح — يمكنك مراجعة التحديثات"
+                error = false
             }
             if (info != null) {
                 downloadState = info.state
@@ -2197,7 +2206,7 @@ fun UpdateSettingsCard() {
             OutlinedButton(onClick = { checkUpdate() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Refresh, null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (checking) "جارٍ الفحص..." else "فحص التحديثات")
+                Text(if (checking) "جارٍ الفحص..." else "مراجعة التحديث")
             }
         }
     }
