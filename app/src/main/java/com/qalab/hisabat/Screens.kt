@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: String? = null) {
+fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: String? = null, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val today = remember {
         java.time.LocalDate.now().format(
@@ -45,7 +45,7 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         )
     }
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(top = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -76,7 +76,7 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
             modifier = Modifier
                 .size(46.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(cs.primaryContainer),
+                .background(Color(0xFFEDEFF2)),
             contentAlignment = Alignment.Center
         ) {
             LogoImage(Modifier.size(30.dp))
@@ -1822,7 +1822,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
     }
 
     Page {
-        item { AppHeader("الإعدادات") }
+        item { AppHeader("الإعدادات", modifier = Modifier.padding(horizontal = 16.dp)) }
         item {
             AccountHeader(
                 prefs,
@@ -2194,7 +2194,7 @@ fun EditProfileDialog(prefs: Prefs, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("اسم صاحب الشاحنة", name, { name = it })
-                Field("البريد الإلكتروني", email, { email = it })
+                Field("البريد الإلكتروني", email, { email = it }, email = true)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 TextButton(onClick = { changeCode = !changeCode }) {
                     Text(if (changeCode) "إلغاء تغيير رمز الدخول" else "تغيير رمز الدخول")
@@ -2416,7 +2416,7 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
     val totalOther = remember(d.diesel) { d.diesel.filter { !it.isDiesel }.sumOf { it.amount } }
 
     Page {
-        item { AppHeader("المصروفات", onSettingsClick) }
+        item { AppHeader("المصروفات", onSettingsClick, modifier = Modifier.padding(horizontal = 16.dp)) }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
