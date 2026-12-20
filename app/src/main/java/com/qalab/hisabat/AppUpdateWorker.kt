@@ -111,7 +111,7 @@ class AppUpdateWorker(
                 }
                 setProgress(workDataOf(KEY_DOWNLOADED to finalFile.length(), KEY_TOTAL to finalFile.length(), KEY_VERSION to version))
                 setForeground(foregroundInfo(version, 100, finalFile.length(), "اكتمل تنزيل التحديث"))
-                Result.success(workDataOf(KEY_FILE_PATH to finalFile.absolutePath, KEY_VERSION to version))
+                Result.success(workDataOf(KEY_FILE_PATH to finalFile.absolutePath, KEY_VERSION to version, KEY_DOWNLOADED to finalFile.length(), KEY_TOTAL to finalFile.length()))
             } finally {
                 connection.disconnect()
             }
