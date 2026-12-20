@@ -18,6 +18,17 @@ data class AppUpdate(
     val fileName: String
 )
 
+
+data class UpdateDownloadProgress(
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val status: Int,
+    val reason: Int
+) {
+    val percent: Int
+        get() = if (totalBytes > 0L) ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100) else 0
+}
+
 object AppUpdater {
     private const val RELEASE_API = "https://api.github.com/repos/mbr911/QalabKotlin/releases/latest"
 
@@ -78,6 +89,21 @@ object AppUpdater {
         }
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         return manager.enqueue(request)
+    }
+
+
+    fun downloadProgress(context: Context, downloadId: Long): UpdateDownloadProgress? {
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId)) ?: return null
+        return cursor.use {
+            if (!it.moveToFirst()) return@use null
+            UpdateDownloadProgress(
+                downloadedBytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+                totalBytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+                status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
+                reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+            )
+        }
     }
 
     fun canInstallPackages(context: Context): Boolean =
