@@ -1836,10 +1836,14 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
 
         item {
             SettingsSection("المظهر والخط", "appearance", expandedSection, onToggle = { expandedSection = if (expandedSection == "appearance") "" else "appearance" }) {
-                listOf("system" to "حسب النظام", "light" to "فاتح", "dark" to "داكن", "material" to "ألوان خلفية الجوال")
+                listOf("system" to "حسب النظام", "light" to "فاتح", "dark" to "داكن")
                     .forEach { (k, t) -> Radio(t, prefs.theme == k) { prefs.updateTheme(k) } }
+                SettingsSwitchRow(
+                    label = "ألوان خلفية الجوال (نمط Material)",
+                    checked = prefs.theme == "material"
+                ) { prefs.updateMaterialColors(it) }
                 if (Build.VERSION.SDK_INT < 31) {
-                    Text("ألوان خلفية الجوال تحتاج أندرويد 12 أو أحدث، وفي الأقدم بيستخدم الألوان العادية.", style = MaterialTheme.typography.bodySmall)
+                    Text("نمط Material الديناميكي يحتاج أندرويد 12 أو أحدث، وفي الأقدم بيستخدم ألوان التطبيق العادية.", style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 SettingsSwitchRow(
