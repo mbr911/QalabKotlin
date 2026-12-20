@@ -1,6 +1,5 @@
 package com.qalab.hisabat
 
-import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -31,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -1993,7 +1994,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
 }
 
 
-/** Check GitHub Releases and offer a user-confirmed APK update. */
+/** Check GitHub Releases and manage a persistent in-app APK download. */
 @Composable
 fun UpdateSettingsCard() {
     val ctx = LocalContext.current
@@ -2002,10 +2003,11 @@ fun UpdateSettingsCard() {
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var message by remember { mutableStateOf("تحقق من وجود إصدار جديد") }
     var error by remember { mutableStateOf(false) }
-    var downloadId by remember { mutableStateOf(AppUpdater.savedDownloadId(ctx)) }
-    var downloadProgress by remember { mutableStateOf<UpdateDownloadProgress?>(null) }
-    var downloadFinished by remember { mutableStateOf(false) }
-    var downloadFailed by remember { mutableStateOf(false) }
+    var downloadState by remember { mutableStateOf<WorkInfo.State?>(null) }
+    var downloadedBytes by remember { mutableStateOf(0L) }
+    var totalBytes by remember { mutableStateOf(-1L) }
+    var downloadedFilePath by remember { mutableStateOf<String?>(null) }
+    var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     val currentVersion = remember {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.2" }
         catch (_: Exception) { "1.2" }
@@ -2030,32 +2032,91 @@ fun UpdateSettingsCard() {
         }
     }
 
-    LaunchedEffect(Unit) { checkUpdate() }
-
-    LaunchedEffect(downloadId) {
-        val id = downloadId ?: return@LaunchedEffect
-        while (!downloadFinished && !downloadFailed) {
-            val state = withContext(Dispatchers.IO) { AppUpdater.downloadProgress(ctx, id) }
-            if (state == null) {
-                downloadFailed = true
-                message = "تعذر قراءة حالة تنزيل التحديث"
-                break
-            }
-            downloadProgress = state
-            when (state.status) {
-                DownloadManager.STATUS_SUCCESSFUL -> {
-                    downloadFinished = true
-                    message = "اكتمل تنزيل التحديث. افتح إشعار التنزيل للتثبيت"
-                }
-                DownloadManager.STATUS_FAILED -> {
-                    downloadFailed = true
-                    error = true
-                    message = "فشل تنزيل التحديث (رمز ${state.reason})"
-                }
-            }
-            if (!downloadFinished && !downloadFailed) delay(500)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val selected = pendingUpdate
+        pendingUpdate = null
+        if (granted && selected != null) {
+            AppUpdater.download(ctx, selected)
+            downloadState = WorkInfo.State.ENQUEUED
+            downloadedBytes = 0L
+            totalBytes = -1L
+            downloadedFilePath = null
+            error = false
+            message = "بدأ تنزيل التحديث في الخلفية"
+        } else if (!granted) {
+            error = true
+            message = "لازم تسمح بإشعارات قلاب عشان يظهر إشعار التنزيل ومتابعته"
         }
     }
+
+    fun beginDownload(selected: AppUpdate) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingUpdate = selected
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            AppUpdater.download(ctx, selected)
+            downloadState = WorkInfo.State.ENQUEUED
+            downloadedBytes = 0L
+            totalBytes = -1L
+            downloadedFilePath = null
+            error = false
+            message = "بدأ تنزيل التحديث في الخلفية"
+        }
+    }
+
+    LaunchedEffect(Unit) { checkUpdate() }
+
+    // WorkManager owns the transfer, so it continues when this screen or the app is closed.
+    // The UI reconnects to its persisted work record whenever this card is shown again.
+    LaunchedEffect(Unit) {
+        while (true) {
+            val info = withContext(Dispatchers.IO) {
+                WorkManager.getInstance(ctx)
+                    .getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME)
+                    .get()
+                    .firstOrNull()
+            }
+            if (info != null) {
+                downloadState = info.state
+                downloadedBytes = info.progress.getLong(AppUpdateWorker.KEY_DOWNLOADED, 0L)
+                totalBytes = info.progress.getLong(AppUpdateWorker.KEY_TOTAL, -1L)
+                when (info.state) {
+                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED ->
+                        message = "التنزيل محفوظ وسيستأنف تلقائياً عند توفر الاتصال"
+                    WorkInfo.State.RUNNING ->
+                        message = "جارٍ تنزيل التحديث في الخلفية"
+                    WorkInfo.State.SUCCEEDED -> {
+                        downloadedFilePath = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH)
+                        downloadedBytes = info.outputData.getLong(AppUpdateWorker.KEY_DOWNLOADED, downloadedBytes)
+                        totalBytes = info.outputData.getLong(AppUpdateWorker.KEY_TOTAL, totalBytes)
+                        message = "اكتمل التنزيل وتم التحقق من ملف التحديث"
+                        error = downloadedFilePath.isNullOrBlank()
+                    }
+                    WorkInfo.State.FAILED -> {
+                        message = info.outputData.getString(AppUpdateWorker.KEY_ERROR) ?: "فشل تنزيل التحديث"
+                        error = true
+                    }
+                    WorkInfo.State.CANCELLED -> {
+                        message = "تم إلغاء تنزيل التحديث"
+                        error = true
+                    }
+                    else -> Unit
+                }
+            }
+            delay(500)
+        }
+    }
+
+    val activeDownload = downloadState == WorkInfo.State.ENQUEUED ||
+        downloadState == WorkInfo.State.RUNNING ||
+        downloadState == WorkInfo.State.BLOCKED
+    val downloadPercent = if (totalBytes > 0L) {
+        ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
+    } else 0
 
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2068,54 +2129,64 @@ fun UpdateSettingsCard() {
             }
             Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
-        if (downloadId != null) {
-            val progress = downloadProgress
-            Text(if (downloadFinished) "اكتمل التنزيل" else if (downloadFailed) "تعذّر التنزيل" else "جارٍ تنزيل التحديث...", style = MaterialTheme.typography.labelMedium)
-            if (!downloadFinished && !downloadFailed) {
-                if (progress != null && progress.totalBytes > 0L) {
-                    LinearProgressIndicator(
-                        progress = { progress.percent / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text("${progress.percent}%  •  ${android.text.format.Formatter.formatFileSize(ctx, progress.downloadedBytes)} من ${android.text.format.Formatter.formatFileSize(ctx, progress.totalBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text("جارٍ تحديد حجم التنزيل...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+
+        if (activeDownload) {
+            Text("جارٍ تنزيل التحديث...", style = MaterialTheme.typography.labelMedium)
+            if (totalBytes > 0L) {
+                LinearProgressIndicator(
+                    progress = { downloadPercent / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "$downloadPercent%  •  ${android.text.format.Formatter.formatFileSize(ctx, downloadedBytes)} من ${android.text.format.Formatter.formatFileSize(ctx, totalBytes)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text(
+                    android.text.format.Formatter.formatFileSize(ctx, downloadedBytes) + " تم تنزيله",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            if (downloadFinished) {
-                Text("التنزيل اكتمل؛ استخدم إشعار أندرويد لفتح ملف التحديث وتثبيته.", style = MaterialTheme.typography.bodySmall)
-            }
-            if (downloadFailed) {
-                OutlinedButton(onClick = { downloadId = null; downloadProgress = null; downloadFinished = false; downloadFailed = false }, modifier = Modifier.fillMaxWidth()) { Text("إعادة المحاولة") }
-            }
-        } else if (update != null) {
-            if (update!!.notes.isNotBlank()) {
-                Text(update!!.notes.take(700), style = MaterialTheme.typography.bodySmall)
-            }
+        } else if (downloadState == WorkInfo.State.SUCCEEDED && !downloadedFilePath.isNullOrBlank()) {
+            Text("اكتمل التنزيل", style = MaterialTheme.typography.labelMedium)
             Button(
                 onClick = {
                     if (!AppUpdater.canInstallPackages(ctx)) {
                         AppUpdater.openInstallPermission(ctx)
-                        toast(ctx, "اسمح لقلاب بتثبيت التطبيقات، وبعدها ارجع واضغط تنزيل التحديث")
+                        toast(ctx, "اسمح لقلاب بتثبيت التطبيقات، وبعدها ارجع واضغط تثبيت التحديث")
                     } else {
                         try {
-                            downloadId = AppUpdater.download(ctx, update!!)
-                            AppUpdater.saveDownloadId(ctx, downloadId!!)
-                            downloadProgress = null
-                            downloadFinished = false
-                            downloadFailed = false
-                            message = "جارٍ تنزيل التحديث..."
+                            AppUpdater.installDownloaded(ctx, downloadedFilePath!!)
                         } catch (e: Exception) {
-                            toast(ctx, "فشل بدء التنزيل: ${e.message}")
+                            toast(ctx, "تعذر فتح ملف التحديث: ${e.message}")
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Icon(Icons.Filled.SystemUpdate, null)
+                Spacer(Modifier.width(8.dp))
+                Text("تثبيت التحديث")
+            }
+        } else if (downloadState == WorkInfo.State.FAILED || downloadState == WorkInfo.State.CANCELLED) {
+            OutlinedButton(
+                onClick = { update?.let { beginDownload(it) } ?: checkUpdate() },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("إعادة محاولة التنزيل") }
+        } else if (update != null) {
+            if (update!!.notes.isNotBlank()) {
+                Text(update!!.notes.take(700), style = MaterialTheme.typography.bodySmall)
+            }
+            Button(
+                onClick = { beginDownload(update!!) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Icon(Icons.Filled.Download, null)
                 Spacer(Modifier.width(8.dp))
-                Text("تنزيل وتثبيت الإصدار ${update!!.version}")
+                Text("تنزيل الإصدار ${update!!.version}")
             }
         } else {
             OutlinedButton(onClick = { checkUpdate() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
