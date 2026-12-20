@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Environment
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -15,12 +14,14 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.coroutines.coroutineContext
 
 class AppUpdateWorker(
     appContext: Context,
@@ -31,11 +32,7 @@ class AppUpdateWorker(
         val url = inputData.getString(KEY_URL) ?: return@withContext Result.failure()
         val fileName = inputData.getString(KEY_FILE_NAME) ?: "qalab-update.apk"
         val version = inputData.getString(KEY_VERSION) ?: ""
-        val directory = File(
-            applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: applicationContext.filesDir,
-            "updates"
-        ).apply { mkdirs() }
+        val directory = File(applicationContext.filesDir, "updates").apply { mkdirs() }
         val partFile = File(directory, "$fileName.part")
         val finalFile = File(directory, fileName)
 
