@@ -117,7 +117,7 @@ class AppUpdateWorker(
                             digest.update(buffer, 0, count)
                         }
                     }
-                    val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                    val actualSha256 = digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
                     if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
                         partFile.delete()
                         return@withContext Result.failure(workDataOf(KEY_ERROR to "فشل التحقق من سلامة ملف التحديث"))
