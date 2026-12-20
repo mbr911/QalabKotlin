@@ -1,15 +1,24 @@
 package com.qalab.hisabat
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
+import android.os.Build
+import androidx.core.content.FileProvider
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 
 data class AppUpdate(
     val version: String,
@@ -17,17 +26,6 @@ data class AppUpdate(
     val apkUrl: String,
     val fileName: String
 )
-
-
-data class UpdateDownloadProgress(
-    val downloadedBytes: Long,
-    val totalBytes: Long,
-    val status: Int,
-    val reason: Int
-) {
-    val percent: Int
-        get() = if (totalBytes > 0L) ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100) else 0
-}
 
 object AppUpdater {
     private const val RELEASE_API = "https://api.github.com/repos/mbr911/QalabKotlin/releases/latest"
@@ -77,56 +75,48 @@ object AppUpdater {
         }
     }
 
-    fun download(context: Context, update: AppUpdate): Long {
-        val request = DownloadManager.Request(Uri.parse(update.apkUrl)).apply {
-            setTitle("تحديث قلاب ${update.version}")
-            setDescription("جارٍ تنزيل تحديث التطبيق")
-            setMimeType("application/vnd.android.package-archive")
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setAllowedOverMetered(true)
-            setAllowedOverRoaming(false)
-            setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, update.fileName)
-        }
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        return manager.enqueue(request)
-    }
-
-
-    private const val PREFS_NAME = "qalab_update_state"
-    private const val KEY_DOWNLOAD_ID = "active_download_id"
-
-    fun saveDownloadId(context: Context, downloadId: Long) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putLong(KEY_DOWNLOAD_ID, downloadId)
-            .apply()
-    }
-
-    fun savedDownloadId(context: Context): Long? {
-        val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getLong(KEY_DOWNLOAD_ID, -1L)
-        return id.takeIf { it >= 0L }
-    }
-
-    fun downloadProgress(context: Context, downloadId: Long): UpdateDownloadProgress? {
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId)) ?: return null
-        return cursor.use {
-            if (!it.moveToFirst()) return@use null
-            UpdateDownloadProgress(
-                downloadedBytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-                totalBytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
-                status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
-                reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+    fun download(context: Context, update: AppUpdate) {
+        val request = OneTimeWorkRequestBuilder<AppUpdateWorker>()
+            .setInputData(workDataOf(
+                AppUpdateWorker.KEY_URL to update.apkUrl,
+                AppUpdateWorker.KEY_FILE_NAME to update.fileName,
+                AppUpdateWorker.KEY_VERSION to update.version
+            ))
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
             )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+            .build()
+
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            AppUpdateWorker.WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+
+    fun installDownloaded(context: Context, filePath: String) {
+        val file = File(filePath)
+        require(file.exists() && file.length() > 0L) { "ملف التحديث غير موجود" }
+        val uri: Uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        context.startActivity(intent)
     }
 
     fun canInstallPackages(context: Context): Boolean =
-        android.os.Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+        Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
     fun openInstallPermission(context: Context) {
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= 26) {
             context.startActivity(
                 Intent(
                     android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
