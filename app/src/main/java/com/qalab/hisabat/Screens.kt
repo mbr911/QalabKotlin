@@ -88,13 +88,33 @@ private fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            thumbContent = {
+                Icon(
+                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Remove,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = if (checked) colors.onPrimary else colors.onSurfaceVariant
+                )
+            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.primary,
+                checkedTrackColor = colors.primary.copy(alpha = 0.22f),
+                checkedBorderColor = colors.primary,
+                uncheckedThumbColor = colors.surfaceVariant,
+                uncheckedTrackColor = colors.surfaceVariant.copy(alpha = 0.55f),
+                uncheckedBorderColor = colors.outlineVariant
+            )
+        )
     }
 }
 
@@ -2119,7 +2139,7 @@ fun AccountHeader(prefs: Prefs, canBio: Boolean, onEdit: () -> Unit, onLogout: (
         }
         if (canBio) {
             HorizontalDivider(Modifier.padding(vertical = 2.dp))
-            SwitchRow("تسجيل الدخول بالبصمة", prefs.bioLogin) { prefs.updateBioLogin(it) }
+            SettingsSwitchRow("تسجيل الدخول بالبصمة", prefs.bioLogin) { prefs.updateBioLogin(it) }
         }
     }
 }
