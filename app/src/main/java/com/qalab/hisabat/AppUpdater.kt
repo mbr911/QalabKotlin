@@ -32,7 +32,15 @@ object AppUpdater {
         }
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("تعذر الوصول لإصدارات GitHub (${connection.responseCode})")
+                val code = connection.responseCode
+                val message = when (code) {
+                    HttpURLConnection.HTTP_NOT_FOUND ->
+                        "مستودع GitHub خاص أو غير موجود. حوّل QalabKotlin إلى Public عشان التطبيق يقدر يفحص التحديثات."
+                    HttpURLConnection.HTTP_FORBIDDEN ->
+                        "GitHub رفض طلب الفحص مؤقتاً (403). جرّب بعد شوية."
+                    else -> "تعذر الوصول لإصدارات GitHub ($code)"
+                }
+                throw IllegalStateException(message)
             }
             val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val tag = json.optString("tag_name").removePrefix("v").trim()
