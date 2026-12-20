@@ -1,5 +1,6 @@
 package com.qalab.hisabat
 
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -32,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -2000,6 +2002,10 @@ fun UpdateSettingsCard() {
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var message by remember { mutableStateOf("تحقق من وجود إصدار جديد") }
     var error by remember { mutableStateOf(false) }
+    var downloadId by remember { mutableStateOf<Long?>(null) }
+    var downloadProgress by remember { mutableStateOf<UpdateDownloadProgress?>(null) }
+    var downloadFinished by remember { mutableStateOf(false) }
+    var downloadFailed by remember { mutableStateOf(false) }
     val currentVersion = remember {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.2" }
         catch (_: Exception) { "1.2" }
@@ -2026,6 +2032,31 @@ fun UpdateSettingsCard() {
 
     LaunchedEffect(Unit) { checkUpdate() }
 
+    LaunchedEffect(downloadId) {
+        val id = downloadId ?: return@LaunchedEffect
+        while (!downloadFinished && !downloadFailed) {
+            val state = withContext(Dispatchers.IO) { AppUpdater.downloadProgress(ctx, id) }
+            if (state == null) {
+                downloadFailed = true
+                message = "تعذر قراءة حالة تنزيل التحديث"
+                break
+            }
+            downloadProgress = state
+            when (state.status) {
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    downloadFinished = true
+                    message = "اكتمل تنزيل التحديث. افتح إشعار التنزيل للتثبيت"
+                }
+                DownloadManager.STATUS_FAILED -> {
+                    downloadFailed = true
+                    error = true
+                    message = "فشل تنزيل التحديث (رمز ${state.reason})"
+                }
+            }
+            if (!downloadFinished && !downloadFailed) delay(500)
+        }
+    }
+
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2037,7 +2068,28 @@ fun UpdateSettingsCard() {
             }
             Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
-        if (update != null) {
+        if (downloadId != null) {
+            val progress = downloadProgress
+            Text(if (downloadFinished) "اكتمل التنزيل" else if (downloadFailed) "تعذّر التنزيل" else "جارٍ تنزيل التحديث...", style = MaterialTheme.typography.labelMedium)
+            if (!downloadFinished && !downloadFailed) {
+                if (progress != null && progress.totalBytes > 0L) {
+                    LinearProgressIndicator(
+                        progress = { progress.percent / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("${progress.percent}%  •  ${android.text.format.Formatter.formatFileSize(ctx, progress.downloadedBytes)} من ${android.text.format.Formatter.formatFileSize(ctx, progress.totalBytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("جارٍ تحديد حجم التنزيل...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (downloadFinished) {
+                Text("التنزيل اكتمل؛ استخدم إشعار أندرويد لفتح ملف التحديث وتثبيته.", style = MaterialTheme.typography.bodySmall)
+            }
+            if (downloadFailed) {
+                OutlinedButton(onClick = { downloadId = null; downloadProgress = null; downloadFinished = false; downloadFailed = false }, modifier = Modifier.fillMaxWidth()) { Text("إعادة المحاولة") }
+            }
+        } else if (update != null) {
             if (update!!.notes.isNotBlank()) {
                 Text(update!!.notes.take(700), style = MaterialTheme.typography.bodySmall)
             }
@@ -2048,8 +2100,11 @@ fun UpdateSettingsCard() {
                         toast(ctx, "اسمح لقلاب بتثبيت التطبيقات، وبعدها ارجع واضغط تنزيل التحديث")
                     } else {
                         try {
-                            AppUpdater.download(ctx, update!!)
-                            toast(ctx, "بدأ تنزيل التحديث. افتح إشعار التنزيل بعد اكتماله للتثبيت")
+                            downloadId = AppUpdater.download(ctx, update!!)
+                            downloadProgress = null
+                            downloadFinished = false
+                            downloadFailed = false
+                            message = "جارٍ تنزيل التحديث..."
                         } catch (e: Exception) {
                             toast(ctx, "فشل بدء التنزيل: ${e.message}")
                         }
