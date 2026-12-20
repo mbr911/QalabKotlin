@@ -163,15 +163,13 @@ private class NavItem(val label: String, val icon: ImageVector)
 private val navItems = listOf(
     NavItem("الرئيسية", Icons.Filled.Home),
     NavItem("السجلات", Icons.Filled.People),
-    NavItem("المصروفات", Icons.Filled.Receipt)
+    NavItem("المصروفات", Icons.Filled.Receipt),
+    NavItem("الإعدادات", Icons.Filled.Settings)
 )
 
 @Composable
 fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
     var tab by remember { mutableIntStateOf(0) }
-    var showSettings by remember { mutableStateOf(false) }
-    // عند تسجيل الخروج نغلق الإعدادات حتى لا تعود تلقائياً بعد الدخول التالي
-    LaunchedEffect(AppState.loggedIn) { if (!AppState.loggedIn) showSettings = false }
     CompositionLocalProvider(
         LocalDensity provides Density(LocalDensity.current.density, fontScale = prefs.fontScale)
     ) {
@@ -195,14 +193,12 @@ fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
                             label = "tabScreenTransition"
                         ) { targetTab ->
                             when (targetTab) {
-                                0 -> HomeScreen(repo, prefs) { showSettings = true }
-                                1 -> RecordsScreen(repo, prefs) { showSettings = true }
-                                else -> DieselScreen(repo) { showSettings = true }
+                                0 -> HomeScreen(repo, prefs) { tab = 3 }
+                                1 -> RecordsScreen(repo, prefs) { tab = 3 }
+                                2 -> DieselScreen(repo) { tab = 3 }
+                                else -> SettingsScreen(repo, prefs, act, cloud)
                             }
                         }
-                    }
-                    if (showSettings) {
-                        SettingsDialog(repo, prefs, act, cloud) { showSettings = false }
                     }
                 }
             }
