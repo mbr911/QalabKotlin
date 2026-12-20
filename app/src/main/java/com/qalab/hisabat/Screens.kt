@@ -52,18 +52,9 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Keep the app icon on the right and the title/date block on the left in RTL layout.
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(Color(0xFFEDEFF2)),
-            contentAlignment = Alignment.Center
-        ) {
-            LogoImage(Modifier.size(30.dp))
-        }
+        // Keep the title/date on the right and the app icon on the left in RTL layout.
         Column(
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -81,6 +72,15 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
                 fontSize = 11.sp,
                 maxLines = 1
             )
+        }
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(Color(0xFFEDEFF2)),
+            contentAlignment = Alignment.Center
+        ) {
+            LogoImage(Modifier.size(30.dp))
         }
     }
 }
@@ -178,9 +178,9 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
         currentWeekTrips.groupBy { it.ts.take(10) }.entries.sortedByDescending { it.key }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize()) {
         Spacer(Modifier.height(16.dp))
-        AppHeader("الرئيسية", onSettingsClick)
+        AppHeader("الرئيسية", onSettingsClick, modifier = Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f)) {
             Page(topPadding = 0.dp) {
@@ -1107,12 +1107,12 @@ fun RecordsScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val iconsOnly = prefs.iconsOnly
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize()) {
         Spacer(Modifier.height(16.dp))
-        AppHeader("السجلات", onSettingsClick)
+        AppHeader("السجلات", onSettingsClick, modifier = Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
         if (prefs.navStyle == "pill") {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Surface(shape = CircleShape, color = cs.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 8.dp) {
                     Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         titles.forEachIndexed { i, t ->
@@ -1147,7 +1147,7 @@ fun RecordsScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                 }
             }
         } else {
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cs.surfaceContainer) {
+            Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = cs.surfaceContainer) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     titles.forEachIndexed { i, t ->
                         val on = i == seg
@@ -1822,9 +1822,12 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
         }
     }
 
-    Page {
-        item { AppHeader("الإعدادات") }
-        item {
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(16.dp))
+        AppHeader("الإعدادات", modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.weight(1f)) {
+            Page(topPadding = 0.dp) {
             AccountHeader(
                 prefs,
                 canBio = can,
@@ -1961,8 +1964,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 }
             }
         }
+            }
+        }
     }
-
     pending?.let { p ->
         AlertDialog(
             onDismissRequest = { pending = null },
@@ -2487,9 +2491,12 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
     val totalFuel = remember(d.diesel) { d.diesel.filter { it.isDiesel }.sumOf { it.amount } }
     val totalOther = remember(d.diesel) { d.diesel.filter { !it.isDiesel }.sumOf { it.amount } }
 
-    Page {
-        item { AppHeader("المصروفات", onSettingsClick) }
-        item {
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(16.dp))
+        AppHeader("المصروفات", onSettingsClick, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.weight(1f)) {
+            Page(topPadding = 0.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
                     modifier = Modifier.weight(1f).clickable { showAddFuel = true },
@@ -2525,8 +2532,9 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
             Spacer(Modifier.height(8.dp))
             ProfitCalcCard(repo)
         }
+            }
+        }
     }
-
     if (showAddFuel) {
         AddFuelDialog(repo) { showAddFuel = false }
     }
