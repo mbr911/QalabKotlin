@@ -340,7 +340,7 @@ fun RegisterScreen(prefs: Prefs, act: MainActivity) {
 
     AuthScaffold("إنشاء حساب", "سجّل بيانات صاحب الشاحنة للبدء") {
         Field("اسم صاحب الشاحنة", name, { name = it })
-        Field("البريد الإلكتروني", email, { email = it })
+        Field("البريد الإلكتروني", email, { email = it }, email = true)
         PinField("رمز الدخول (4 إلى 6 أرقام)", code) { code = it }
         PinField("تأكيد رمز الدخول", confirm) { confirm = it }
         if (bioOk) {
