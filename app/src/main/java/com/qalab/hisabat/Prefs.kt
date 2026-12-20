@@ -104,7 +104,27 @@ class Prefs(ctx: Context) {
         restoreAsked = sp.getBoolean("restoreAsked", false)
     }
 
-    fun updateTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
+    fun updateTheme(v: String) {
+        if (v != "material") {
+            sp.edit().putString("themeBeforeMaterial", v).apply()
+        }
+        theme = v
+        sp.edit().putString("theme", v).apply()
+    }
+
+    fun updateMaterialColors(enabled: Boolean) {
+        if (enabled) {
+            if (theme != "material") {
+                sp.edit().putString("themeBeforeMaterial", theme).apply()
+            }
+            theme = "material"
+            sp.edit().putString("theme", "material").apply()
+        } else if (theme == "material") {
+            val previous = sp.getString("themeBeforeMaterial", "system") ?: "system"
+            theme = previous.takeIf { it in setOf("system", "light", "dark") } ?: "system"
+            sp.edit().putString("theme", theme).apply()
+        }
+    }
     fun updateNav(v: String) { navStyle = v; sp.edit().putString("nav", v).apply() }
     fun updateIconsOnly(v: Boolean) { iconsOnly = v; sp.edit().putBoolean("iconsOnly", v).apply() }
     fun updateBioLogin(v: Boolean) { bioLogin = v; sp.edit().putBoolean("bioLogin", v).apply() }
