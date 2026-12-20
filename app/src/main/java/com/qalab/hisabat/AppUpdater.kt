@@ -92,6 +92,22 @@ object AppUpdater {
     }
 
 
+    private const val PREFS_NAME = "qalab_update_state"
+    private const val KEY_DOWNLOAD_ID = "active_download_id"
+
+    fun saveDownloadId(context: Context, downloadId: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_DOWNLOAD_ID, downloadId)
+            .apply()
+    }
+
+    fun savedDownloadId(context: Context): Long? {
+        val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_DOWNLOAD_ID, -1L)
+        return id.takeIf { it >= 0L }
+    }
+
     fun downloadProgress(context: Context, downloadId: Long): UpdateDownloadProgress? {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId)) ?: return null
