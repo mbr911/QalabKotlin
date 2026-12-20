@@ -2002,7 +2002,7 @@ fun UpdateSettingsCard() {
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var message by remember { mutableStateOf("تحقق من وجود إصدار جديد") }
     var error by remember { mutableStateOf(false) }
-    var downloadId by remember { mutableStateOf<Long?>(null) }
+    var downloadId by remember { mutableStateOf(AppUpdater.savedDownloadId(ctx)) }
     var downloadProgress by remember { mutableStateOf<UpdateDownloadProgress?>(null) }
     var downloadFinished by remember { mutableStateOf(false) }
     var downloadFailed by remember { mutableStateOf(false) }
@@ -2101,6 +2101,7 @@ fun UpdateSettingsCard() {
                     } else {
                         try {
                             downloadId = AppUpdater.download(ctx, update!!)
+                            AppUpdater.saveDownloadId(ctx, downloadId!!)
                             downloadProgress = null
                             downloadFinished = false
                             downloadFailed = false
