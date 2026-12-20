@@ -47,7 +47,18 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, color = cs.onBackground, maxLines = 1)
+            Text(subtitle ?: today, style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
+        }
         if (onSettingsClick != null) {
+            Spacer(Modifier.width(10.dp))
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = CircleShape,
@@ -59,17 +70,6 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
                         tint = cs.onPrimaryContainer, modifier = Modifier.size(21.dp))
                 }
             }
-            Spacer(Modifier.width(10.dp))
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, color = cs.onBackground, maxLines = 1)
-            Text(subtitle ?: today, style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
         }
     }
 }
