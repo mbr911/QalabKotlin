@@ -399,7 +399,7 @@ fun LoginScreen(prefs: Prefs, act: MainActivity) {
     }
 
     AuthScaffold("تسجيل الدخول", "أهلاً " + prefs.ownerName) {
-        Field("البريد الإلكتروني", email, { email = it; err = "" })
+        Field("البريد الإلكتروني", email, { email = it; err = "" }, email = true)
         PinField("رمز الدخول", code) { code = it; err = "" }
         if (err.isNotEmpty()) {
             Text(err, color = badColor(), style = MaterialTheme.typography.bodySmall)
