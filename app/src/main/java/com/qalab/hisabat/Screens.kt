@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -55,7 +56,7 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         // Keep the title/date on the right and the app icon on the left in RTL layout.
         Column(
             modifier = Modifier.weight(1f).padding(end = 12.dp),
-            horizontalAlignment = Alignment.End,
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -63,12 +64,14 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = cs.onBackground,
+                textAlign = TextAlign.Right,
                 maxLines = 1
             )
             Text(
                 subtitle ?: today,
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant.copy(alpha = 0.85f),
+                textAlign = TextAlign.Right,
                 fontSize = 11.sp,
                 maxLines = 1
             )
@@ -1948,7 +1951,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
             SettingsSection("النسخ السحابي التلقائي", "backup", expandedSection, onToggle = { expandedSection = if (expandedSection == "backup") "" else "backup" }) {
                 SwitchRow("نسخ تلقائي يومياً 9:00 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
                 Text(
-                    "سيُربط النسخ بحساب قوقل الخاص ببريدك: ${prefs.ownerEmail}",
+                    "سيُربط النسخ بحساب قوقل الخاص ببريدك: ${englishDigits(prefs.ownerEmail)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2206,7 +2209,7 @@ fun UpdateSettingsCard() {
             OutlinedButton(onClick = { checkUpdate() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Refresh, null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (checking) "جارٍ الفحص..." else "مراجعة التحديث")
+                Text(if (checking) "جارٍ الفحص..." else "فحص التحديثات")
             }
         }
     }
@@ -2236,7 +2239,7 @@ fun AccountHeader(prefs: Prefs, canBio: Boolean, onEdit: () -> Unit, onLogout: (
                     maxLines = 1
                 )
                 Text(
-                    prefs.ownerEmail,
+                    englishDigits(prefs.ownerEmail),
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                     maxLines = 1
@@ -2267,7 +2270,7 @@ fun AccountHeader(prefs: Prefs, canBio: Boolean, onEdit: () -> Unit, onLogout: (
 fun EditProfileDialog(prefs: Prefs, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(prefs.ownerName) }
-    var email by remember { mutableStateOf(prefs.ownerEmail) }
+    var email by remember { mutableStateOf(englishDigits(prefs.ownerEmail)) }
     var changeCode by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
