@@ -43,60 +43,33 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         )
     }
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.Start
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(cs.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                LogoImage(Modifier.size(30.dp))
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onBackground,
-                    maxLines = 1
-                )
-                Text(
-                    subtitle ?: today,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant.copy(alpha = 0.85f),
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
-            }
-        }
         if (onSettingsClick != null) {
             Surface(
                 modifier = Modifier.size(42.dp),
-                shape = MaterialTheme.shapes.small,
-                color = cs.surfaceContainerHigh,
-                border = BorderStroke(1.dp, cs.outline),
+                shape = CircleShape,
+                color = cs.primaryContainer,
                 tonalElevation = 0.dp
             ) {
                 IconButton(onClick = onSettingsClick) {
-                    Icon(
-                        Icons.Filled.Settings,
-                        contentDescription = "الإعدادات",
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Icon(Icons.Filled.Settings, contentDescription = "الإعدادات",
+                        tint = cs.onPrimaryContainer, modifier = Modifier.size(21.dp))
                 }
             }
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, color = cs.onBackground, maxLines = 1)
+            Text(subtitle ?: today, style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
         }
     }
 }
@@ -1756,16 +1729,18 @@ fun SettingsSection(
     val titleColor = if (expanded) cs.primary else cs.onSurface
     val iconColor = if (expanded) cs.primary else cs.onSurfaceVariant
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onToggle() }
-                .padding(vertical = 14.dp, horizontal = 8.dp),
+                .padding(vertical = 16.dp, horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1792,12 +1767,11 @@ fun SettingsSection(
             Spacer(Modifier.height(8.dp))
         }
         HorizontalDivider(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            color = cs.outlineVariant.copy(alpha = 0.35f),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            color = cs.outlineVariant.copy(alpha = 0.55f),
             thickness = 1.dp
         )
+      }
     }
 }
 
@@ -1829,6 +1803,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
     }
 
     Page {
+        item { AppHeader("الإعدادات") }
         item {
             AccountHeader(
                 prefs,
