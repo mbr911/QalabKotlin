@@ -144,10 +144,7 @@ fun PayDialog(repo: Repo, kind: String, who: String, trip: Trip? = null, onClose
                         Text("في حالة تعديل المبلغ سيتم حساب الفرق في كشف الحساب", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Field("المبلغ المستلم", amount, { amount = it }, true)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("تسوية؟", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        Switch(checked = settle, onCheckedChange = { settle = it })
-                    }
+                    SwitchRow("تسوية؟", settle) { settle = it }
                     if (settle) {
                         Text("سيتم اعتبار حساب الشحنة خالصاً وتسوية الباقي تلقائياً.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
