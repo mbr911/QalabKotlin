@@ -306,9 +306,33 @@ fun ImageDialog(repo: Repo, id: String, onClose: () -> Unit) {
 
 @Composable
 fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            thumbContent = {
+                Icon(
+                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Remove,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = if (checked) colors.onPrimary else colors.onSurfaceVariant
+                )
+            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.primary,
+                checkedTrackColor = colors.primary.copy(alpha = 0.22f),
+                checkedBorderColor = colors.primary,
+                uncheckedThumbColor = colors.surfaceVariant,
+                uncheckedTrackColor = colors.surfaceVariant.copy(alpha = 0.55f),
+                uncheckedBorderColor = colors.outlineVariant
+            )
+        )
     }
 }
 
