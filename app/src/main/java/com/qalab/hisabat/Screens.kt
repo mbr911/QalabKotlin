@@ -49,20 +49,10 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Keep the original app icon on the left.
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(cs.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            LogoImage(Modifier.size(30.dp))
-        }
-        // Keep the original title and date typography, aligned to the right.
+        // Place the title and date on the left, with the app icon on the right.
         Column(
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-            horizontalAlignment = Alignment.End,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
@@ -80,6 +70,31 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
                 maxLines = 1
             )
         }
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(cs.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            LogoImage(Modifier.size(30.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -1834,16 +1849,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     Text("ألوان خلفية الجوال تحتاج أندرويد 12 أو أحدث، وفي الأقدم بيستخدم الألوان العادية.", style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("خط التطبيق المخصص", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = prefs.useCustomFont,
-                        onCheckedChange = {
-                            prefs.useCustomFont = it
-                            prefs.saveFont()
-                            AppFont.load(ctx, it)
-                        }
-                    )
+                SettingsSwitchRow(
+                    label = "خط التطبيق المخصص",
+                    checked = prefs.useCustomFont
+                ) {
+                    prefs.useCustomFont = it
+                    prefs.saveFont()
+                    AppFont.load(ctx, it)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text("حجم الخط (${"%.2f".format(prefs.fontScale)}x)", style = MaterialTheme.typography.bodyMedium)
@@ -1860,9 +1872,12 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
             SettingsSection("شكل التنقل وعرض البطاقات", "nav", expandedSection, onToggle = { expandedSection = if (expandedSection == "nav") "" else "nav" }) {
                 Radio("شريط تنقل قياسي", prefs.navStyle == "bar") { prefs.updateNav("bar") }
                 Radio("حبة (شريط عائم)", prefs.navStyle == "pill") { prefs.updateNav("pill") }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("عرض وقت المعاملة في البطاقات", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = prefs.showTimeInCards, onCheckedChange = { prefs.showTimeInCards = it; prefs.saveGeneral() })
+                SettingsSwitchRow(
+                    label = "عرض وقت المعاملة في البطاقات",
+                    checked = prefs.showTimeInCards
+                ) {
+                    prefs.showTimeInCards = it
+                    prefs.saveGeneral()
                 }
             }
         }
