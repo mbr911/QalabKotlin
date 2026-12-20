@@ -32,7 +32,7 @@ object AppUpdater {
         }
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("تعذر الوصول لإصدارات GitHub (\${connection.responseCode})")
+                throw IllegalStateException("تعذر الوصول لإصدارات GitHub (${connection.responseCode})")
             }
             val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
             val tag = json.optString("tag_name").removePrefix("v").trim()
@@ -60,7 +60,7 @@ object AppUpdater {
 
     fun download(context: Context, update: AppUpdate): Long {
         val request = DownloadManager.Request(Uri.parse(update.apkUrl)).apply {
-            setTitle("تحديث قلاب \${update.version}")
+            setTitle("تحديث قلاب ${update.version}")
             setDescription("جارٍ تنزيل تحديث التطبيق")
             setMimeType("application/vnd.android.package-archive")
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -80,7 +80,7 @@ object AppUpdater {
             context.startActivity(
                 Intent(
                     android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:\${context.packageName}")
+                    Uri.parse("package:${context.packageName}")
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
