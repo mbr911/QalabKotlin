@@ -43,33 +43,42 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
         )
     }
     Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        // Keep the original app icon on the left.
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(cs.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            LogoImage(Modifier.size(30.dp))
+        }
+        // Keep the original title and date typography, aligned to the right.
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, color = cs.onBackground, maxLines = 1)
-            Text(subtitle ?: today, style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
-        }
-        if (onSettingsClick != null) {
-            Spacer(Modifier.width(10.dp))
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = CircleShape,
-                color = cs.primaryContainer,
-                tonalElevation = 0.dp
-            ) {
-                IconButton(onClick = onSettingsClick) {
-                    Icon(Icons.Filled.Settings, contentDescription = "الإعدادات",
-                        tint = cs.onPrimaryContainer, modifier = Modifier.size(21.dp))
-                }
-            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = cs.onBackground,
+                maxLines = 1
+            )
+            Text(
+                subtitle ?: today,
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant.copy(alpha = 0.85f),
+                fontSize = 11.sp,
+                maxLines = 1
+            )
         }
     }
 }
