@@ -454,7 +454,7 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                         LazyColumn(
                             Modifier.fillMaxWidth().weight(1f),
                             contentPadding = PaddingValues(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             items(d.diesel.sortedByDescending { it.ts }, key = { it.id }) { x ->
                                 Panel {
@@ -583,7 +583,7 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                         LazyColumn(
                             Modifier.fillMaxWidth().weight(1f),
                             contentPadding = PaddingValues(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             items(toCollect, key = { it.first.id }) { (c, rem, _) ->
                                 Panel(modifier = Modifier.clickable { stmtForCustomer = c.id }) {
@@ -659,7 +659,7 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                         LazyColumn(
                             Modifier.fillMaxWidth().weight(1f),
                             contentPadding = PaddingValues(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             items(toPay, key = { it.first.id }) { (ldr, rem, _) ->
                                 Panel(modifier = Modifier.clickable { stmtForLoader = ldr.id }) {
