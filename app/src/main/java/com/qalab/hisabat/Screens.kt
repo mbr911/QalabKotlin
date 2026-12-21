@@ -2755,9 +2755,18 @@ fun UpdatePrompt() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        AppUpdater.checkAndCache(ctx)
+    val cachePrefs = remember {
+        ctx.applicationContext.getSharedPreferences("qalab_update_cache", android.content.Context.MODE_PRIVATE)
+    }
+    DisposableEffect(cachePrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "latest_update") {
+                update = AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
+            }
+        }
+        cachePrefs.registerOnSharedPreferenceChangeListener(listener)
         update = AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
+        onDispose { cachePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     val selected = update ?: return
