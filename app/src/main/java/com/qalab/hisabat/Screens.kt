@@ -80,7 +80,7 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
             modifier = Modifier
                 .size(46.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(Color(0xFFEDEFF2)),
+                .background(cs.surfaceContainerHighest),
             contentAlignment = Alignment.Center
         ) {
             LogoImage(Modifier.size(30.dp))
@@ -122,7 +122,7 @@ fun SectionHeader(
                     badgeText,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
         }
@@ -2008,7 +2008,9 @@ fun UpdateSettingsCard() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
-    var update by remember { mutableStateOf(AppUpdater.cachedUpdate(ctx)) }
+    var update by remember {
+        mutableStateOf(AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) })
+    }
     var message by remember { mutableStateOf("تحقق من وجود إصدار جديد") }
     var error by remember { mutableStateOf(false) }
     var downloadState by remember { mutableStateOf<WorkInfo.State?>(null) }
@@ -2028,8 +2030,11 @@ fun UpdateSettingsCard() {
         message = "جارٍ البحث عن تحديثات..."
         scope.launch {
             try {
-                update = AppUpdater.check(ctx)
-                message = if (update == null) "التطبيق محدّث — الإصدار $currentVersion" else "يتوفر إصدار جديد: ${update!!.version}"
+                AppUpdater.clearDeferred(ctx)
+                val latest = AppUpdater.check(ctx)
+                AppUpdater.cacheUpdate(ctx, latest)
+                update = latest
+                message = if (latest == null) "التطبيق محدّث — الإصدار $currentVersion" else "يتوفر إصدار جديد: ${latest.version}"
             } catch (e: Exception) {
                 update = null
                 error = true
@@ -2076,10 +2081,6 @@ fun UpdateSettingsCard() {
         }
     }
 
-    LaunchedEffect(Unit) { checkUpdate() }
-
-    // WorkManager owns the transfer, so it continues when this screen or the app is closed.
-    // The UI reconnects to its persisted work record whenever this card is shown again.
     LaunchedEffect(Unit) {
         while (true) {
             val info = withContext(Dispatchers.IO) {
@@ -2093,7 +2094,7 @@ fun UpdateSettingsCard() {
                 downloadedFilePath = null
                 downloadedBytes = 0L
                 totalBytes = -1L
-                update = AppUpdater.cachedUpdate(ctx)
+                update = AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
                 message = "تم تثبيت التحديث بنجاح — يمكنك مراجعة التحديثات"
                 error = false
             }
@@ -2193,17 +2194,32 @@ fun UpdateSettingsCard() {
                 onClick = { update?.let { beginDownload(it) } ?: checkUpdate() },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("إعادة محاولة التنزيل") }
-        } else if (update != null) {
-            if (update!!.notes.isNotBlank()) {
-                Text(update!!.notes.take(700), style = MaterialTheme.typography.bodySmall)
-            }
-            Button(
-                onClick = { beginDownload(update!!) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Filled.Download, null)
-                Spacer(Modifier.width(8.dp))
-                Text("تنزيل الإصدار ${update!!.version}")
+        } else if (update != null && !AppUpdater.isDeferred(ctx, update!!.version)) {
+            Text("الجديد في الإصدار ${update!!.version}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                update!!.notes.ifBlank { "تحسينات وإصلاحات عامة." }.take(1000),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { beginDownload(update!!) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Filled.Download, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("التحديث")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val version = update!!.version
+                        AppUpdater.deferUpdate(ctx, version)
+                        update = null
+                        message = "تم تأجيل تحديث الإصدار $version"
+                        error = false
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("تأجيل") }
             }
         } else {
             OutlinedButton(onClick = { checkUpdate() }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
@@ -2698,4 +2714,87 @@ fun TrashDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** Shows a deferred, dismissible update prompt after the startup release check. */
+@Composable
+fun UpdatePrompt() {
+    val ctx = LocalContext.current
+    var update by remember {
+        mutableStateOf(AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) })
+    }
+    var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+
+    fun startDownload(selected: AppUpdate) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingUpdate = selected
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            AppUpdater.download(ctx, selected)
+            update = null
+            toast(ctx, "بدأ تنزيل التحديث في الخلفية")
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val selected = pendingUpdate
+        pendingUpdate = null
+        if (granted && selected != null) {
+            AppUpdater.download(ctx, selected)
+            update = null
+            toast(ctx, "بدأ تنزيل التحديث في الخلفية")
+        } else if (!granted) {
+            toast(ctx, "اسمح بإشعارات قلاب عشان تتابع تنزيل التحديث")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        AppUpdater.checkAndCache(ctx)
+        update = AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
+    }
+
+    val selected = update ?: return
+    AlertDialog(
+        onDismissRequest = {
+            AppUpdater.deferUpdate(ctx, selected.version)
+            update = null
+        },
+        icon = {
+            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
+        title = {
+            Text("تحديث جديد متاح")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("الإصدار ${selected.version}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("الجديد في التحديث", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    selected.notes.ifBlank { "تحسينات وإصلاحات عامة." }.take(1200),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { startDownload(selected) }) {
+                Icon(Icons.Filled.Download, null)
+                Spacer(Modifier.width(6.dp))
+                Text("التحديث")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    AppUpdater.deferUpdate(ctx, selected.version)
+                    update = null
+                }
+            ) { Text("تأجيل") }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    )
 }
