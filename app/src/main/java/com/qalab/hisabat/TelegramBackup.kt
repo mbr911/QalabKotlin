@@ -57,6 +57,11 @@ object TelegramBackup {
         return JSONObject(response.toString(Charsets.UTF_8)).optBoolean("linked", false)
     }
 
+    fun hasBackup(workerUrl: String, email: String, authToken: String): Boolean {
+        val response = request(workerUrl, "/api/status", email, authToken)
+        return !JSONObject(response.toString(Charsets.UTF_8)).isNull("lastBackup")
+    }
+
     fun upload(workerUrl: String, email: String, authToken: String, encryptedBackup: ByteArray): String {
         val response = request(workerUrl, "/api/backup", email, authToken, "POST", encryptedBackup)
         val json = JSONObject(response.toString(Charsets.UTF_8))
