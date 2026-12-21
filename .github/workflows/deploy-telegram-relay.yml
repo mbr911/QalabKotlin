@@ -77,6 +77,32 @@ jobs:
           wrangler whoami
           echo "Cloudflare authentication and account discovery succeeded."
 
+      - name: Register workers.dev subdomain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: f1cd9ab0f5a95ecd7bb571b2b19746fd
+        shell: bash
+        run: |
+          set -euo pipefail
+          API_URL="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain"
+          RESPONSE="$(curl --silent --show-error --fail-with-body "$API_URL" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")"
+          SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r 'if .success == true then .result.subdomain else empty end')"
+          if [[ -z "$SUBDOMAIN" ]]; then
+            echo "No workers.dev subdomain is registered; creating qalab-backup."
+            RESPONSE="$(curl --silent --show-error --fail-with-body -X PUT "$API_URL" \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data '{"subdomain":"qalab-backup"}')"
+            if ! printf '%s' "$RESPONSE" | jq -e '.success == true' >/dev/null; then
+              printf '%s\n' "$RESPONSE"
+              echo "::error::Cloudflare could not register the workers.dev subdomain."
+              exit 1
+            fi
+            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r '.result.subdomain')"
+          fi
+          echo "Registered workers.dev subdomain: $SUBDOMAIN.workers.dev"
+
       - name: Deploy Worker
         id: deploy
         working-directory: cloudflare/telegram-relay
