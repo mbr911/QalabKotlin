@@ -173,6 +173,10 @@ object AppUpdater {
             apk.delete()
             File(path + ".part").delete()
         }
+        cacheUpdate(context, null)
+        clearDeferred(context)
+        context.getSharedPreferences("qalab_update_install", Context.MODE_PRIVATE)
+            .edit().remove("attempted_path").apply()
         manager.pruneWork().result.get()
         true
     }
@@ -229,7 +233,7 @@ object AppUpdater {
         }
     }
 
-    private fun compareVersions(first: String, second: String): Int {
+    internal fun compareVersions(first: String, second: String): Int {
         val a = first.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
         val b = second.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(a.size, b.size)) {
