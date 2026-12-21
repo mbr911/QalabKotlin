@@ -43,9 +43,14 @@ if ! curl -fsS "$WORKER_URL/health" >/dev/null; then
   exit 1
 fi
 
-curl -fsS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
+WEBHOOK_RESULT="$(curl -fsS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
   --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
-  --data-urlencode "secret_token=${WEBHOOK_SECRET}"
+  --data-urlencode "secret_token=${WEBHOOK_SECRET}")"
+printf '%s\n' "$WEBHOOK_RESULT"
+if ! printf '%s' "$WEBHOOK_RESULT" | grep -q '"ok":true'; then
+  echo "فشل إعداد Telegram Webhook. راجع Bot Token وحاول تشغيل السكربت مرة أخرى."
+  exit 1
+fi
 echo
 echo "تم إعداد Webhook. رابط الخدمة:"
 echo "$WORKER_URL"
