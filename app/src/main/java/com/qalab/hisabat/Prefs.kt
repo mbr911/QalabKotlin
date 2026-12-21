@@ -74,6 +74,9 @@ class Prefs(ctx: Context) {
     var cloudEmail by mutableStateOf(sp.getString("cloudEmail", "") ?: "")
     var cloudStatus by mutableStateOf(sp.getString("cloudStatus", "") ?: "")
     var autoBackup by mutableStateOf(sp.getBoolean("autoBackup", false))
+    var telegramWorkerUrl by mutableStateOf(sp.getString("telegramWorkerUrl", "") ?: "")
+    var telegramLinked by mutableStateOf(sp.getBoolean("telegramLinked", false))
+    var telegramStatus by mutableStateOf(sp.getString("telegramStatus", "") ?: "")
     // هل تم استرجاع النسخة السحابية على هذا الجهاز؟ (بعدها يختفي خيار الاسترجاع)
     var restoreDone by mutableStateOf(sp.getBoolean("restoreDone", false))
     var restoreAsked by mutableStateOf(sp.getBoolean("restoreAsked", false))
@@ -89,6 +92,18 @@ class Prefs(ctx: Context) {
     fun updateAutoBackup(v: Boolean) {
         autoBackup = v
         sp.edit().putBoolean("autoBackup", v).apply()
+    }
+    fun updateTelegramWorkerUrl(v: String) {
+        telegramWorkerUrl = v.trim().trimEnd('/')
+        sp.edit().putString("telegramWorkerUrl", telegramWorkerUrl).apply()
+    }
+    fun updateTelegramLinked(v: Boolean) {
+        telegramLinked = v
+        sp.edit().putBoolean("telegramLinked", v).apply()
+    }
+    fun setTelegramStatus(v: String) {
+        telegramStatus = v
+        sp.edit().putString("telegramStatus", v).apply()
     }
     fun markRestoreAsked() {
         restoreAsked = true
