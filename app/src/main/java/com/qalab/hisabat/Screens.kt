@@ -181,7 +181,8 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
         currentWeekTrips.groupBy { it.ts.take(10) }.entries.sortedByDescending { it.key }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
         Spacer(Modifier.height(16.dp))
         AppHeader("الرئيسية", onSettingsClick, modifier = Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
@@ -385,6 +386,8 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
         }
     }
 
+        }
+
     editingOrder?.let { eid -> OrderDialog(repo, eid) { editingOrder = null } }
     if (showAllTrips) {
         AllTripsDialog(repo, prefs) { showAllTrips = false }
@@ -415,10 +418,7 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
     val totalOther = remember(d.diesel) { d.diesel.filter { !it.isDiesel }.sumOf { it.amount } }
     val total = totalFuel + totalOther
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        AppDialogContent {
-            Surface(Modifier.fillMaxSize().padding(16.dp), shape = MaterialTheme.shapes.extraLarge) {
-                Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -428,7 +428,7 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                             Text("مصاريف التشغيل", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("الإجمالي: ${fmtc(total)}", style = MaterialTheme.typography.bodyMedium, color = badColor(), fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إغلاق") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
                     }
                     Spacer(Modifier.height(12.dp))
 
@@ -490,9 +490,6 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                }
-            }
-        }
     }
 
     if (showAddFuel) {
@@ -564,10 +561,7 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
     var payForCustomer by remember { mutableStateOf<String?>(null) }
     var stmtForCustomer by remember { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        AppDialogContent {
-            Surface(Modifier.fillMaxSize().padding(16.dp), shape = MaterialTheme.shapes.extraLarge) {
-                Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -577,7 +571,7 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             Text("العايزين منهم (الزبائن)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("الإجمالي: ${fmtc(toCollect.sumOf { it.second })}", style = MaterialTheme.typography.bodyMedium, color = goodColor(), fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إغلاق") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
                     }
                     Spacer(Modifier.height(12.dp))
 
@@ -622,9 +616,6 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                }
-            }
-        }
     }
 
     payForCustomer?.let { cid -> PayDialog(repo, "customer", cid) { payForCustomer = null } }
@@ -646,10 +637,7 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
     var payForLoader by remember { mutableStateOf<String?>(null) }
     var stmtForLoader by remember { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        AppDialogContent {
-            Surface(Modifier.fillMaxSize().padding(16.dp), shape = MaterialTheme.shapes.extraLarge) {
-                Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -659,7 +647,7 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             Text("العايزين مني (اللوادر)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("الإجمالي: ${fmtc(toPay.sumOf { it.second })}", style = MaterialTheme.typography.bodyMedium, color = badColor(), fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إغلاق") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
                     }
                     Spacer(Modifier.height(12.dp))
 
@@ -704,9 +692,6 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                }
-            }
-        }
     }
 
     payForLoader?.let { lid -> PayDialog(repo, "loader", lid) { payForLoader = null } }
