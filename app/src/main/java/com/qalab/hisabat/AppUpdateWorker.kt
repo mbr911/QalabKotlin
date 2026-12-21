@@ -107,6 +107,17 @@ class AppUpdateWorker(
                         return@withContext Result.failure(workDataOf(KEY_ERROR to "الملف المستلم ليس ملف APK صالحاً"))
                     }
                 }
+                val apkInfo = applicationContext.packageManager.getPackageArchiveInfo(partFile.absolutePath, 0)
+                    ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "ملف التحديث لا يحتوي على بيانات APK صالحة"))
+                val apkVersion = apkInfo.versionName.orEmpty()
+                if (apkInfo.packageName != applicationContext.packageName ||
+                    apkVersion.isBlank() || AppUpdater.compareVersions(apkVersion, version) != 0
+                ) {
+                    partFile.delete()
+                    return@withContext Result.failure(workDataOf(
+                        KEY_ERROR to "نسخة ملف التحديث لا تطابق الإصدار المطلوب. المطلوب " + version + "، والملف يحتوي " + apkVersion.ifBlank { "نسخة غير معروفة" } + "."
+                    ))
+                }
                 if (expectedSha256.isNotBlank()) {
                     val digest = MessageDigest.getInstance("SHA-256")
                     partFile.inputStream().use { input ->
