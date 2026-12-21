@@ -118,6 +118,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "POST" && url.pathname === "/api/backup") {
     const auth = await authorizedUser(request, env);
     if (!auth) return json({ error: "غير مصرح" }, 401);
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > MAX_RESTORABLE_BYTES) {
+      return json({ error: "حجم النسخة أكبر من الحد القابل للاستعادة عبر Telegram Bot API (20 MB)" }, 413);
+    }
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_RESTORABLE_BYTES) {
       return json({ error: "حجم النسخة أكبر من الحد القابل للاستعادة عبر Telegram Bot API (20 MB)" }, 413);
