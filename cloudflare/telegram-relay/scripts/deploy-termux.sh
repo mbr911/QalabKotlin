@@ -31,13 +31,16 @@ WEBHOOK_SECRET="$(openssl rand -hex 32)"
 printf '%s' "$BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
 printf '%s' "$WEBHOOK_SECRET" | npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
 
-npx wrangler deploy
-WORKER_URL="https://qalab-telegram-relay.$(npx wrangler whoami 2>/dev/null | sed -n 's/.*subdomain: *//p' | head -n 1).workers.dev"
+DEPLOY_OUTPUT="$(npx wrangler deploy)"
+printf '%s\\n' "$DEPLOY_OUTPUT"
+WORKER_URL="$(printf '%s\\n' "$DEPLOY_OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\\.workers\\.dev' | head -n 1)"
+if [[ -z "$WORKER_URL" ]]; then
+  echo "ما قدرت أستخرج رابط Worker من ناتج النشر. انسخ الرابط الظاهر فوق واحتفظ بيه."
+  exit 1
+fi
 if ! curl -fsS "$WORKER_URL/health" >/dev/null; then
-  echo
-  echo "النشر تم. افتح رابط Worker الظاهر أعلاه وتأكد أن /health بيرجع ok."
-  echo "بعدها نفّذ أمر setWebhook الموضح في README_TELEGRAM_AR.md."
-  exit 0
+  echo "تعذر فحص Worker على الرابط: $WORKER_URL"
+  exit 1
 fi
 
 curl -fsS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/setWebhook" \
