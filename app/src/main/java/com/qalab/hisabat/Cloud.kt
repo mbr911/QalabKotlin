@@ -242,11 +242,15 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                     p.setTelegramStatus("⚠ أعد ربط تيليجرام من الإعدادات")
                 } else {
                     val result = withContext(Dispatchers.IO) {
-                        val payload = CloudBackup.encryptedPayload(app, repo)
-                        if (payload.size > 20 * 1024 * 1024) {
-                            "⚠ نسخة تيليجرام تخطّت 20 MB؛ تجاوزنا الرفع لأن الاستعادة عبر Bot API محدودة بالحجم ده"
+                        if (repo.data.isEmpty() && TelegramBackup.hasBackup(p.telegramWorkerUrl, p.ownerEmail, telegramToken)) {
+                            "⚠ تخطّينا نسخة Telegram: بيانات الجهاز فاضية وفي نسخة سابقة محفوظة"
                         } else {
-                            TelegramBackup.upload(p.telegramWorkerUrl, p.ownerEmail, telegramToken, payload)
+                            val payload = CloudBackup.encryptedPayload(app, repo)
+                            if (payload.size > 20 * 1024 * 1024) {
+                                "⚠ نسخة تيليجرام تخطّت 20 MB؛ تجاوزنا الرفع لأن الاستعادة عبر Bot API محدودة بالحجم ده"
+                            } else {
+                                TelegramBackup.upload(p.telegramWorkerUrl, p.ownerEmail, telegramToken, payload)
+                            }
                         }
                     }
                     p.setTelegramStatus(result)
