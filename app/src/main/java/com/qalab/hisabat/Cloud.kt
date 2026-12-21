@@ -188,6 +188,12 @@ object AutoBackup {
      */
     fun schedule(ctx: Context, p: Prefs, afterRun: Boolean, replace: Boolean) {
         val wm = WorkManager.getInstance(ctx)
+        if (p.autoBackup && (!SecureBackup.isConfigured(ctx) || !SecureBackup.hasCachedKey(ctx))) {
+            p.updateAutoBackup(false)
+            p.setStatus("⚠ النسخ التلقائي متوقف لحد إعداد كلمة مرور النسخ الاحتياطي")
+            cancel(ctx)
+            return
+        }
         if (!p.autoBackup || !p.cloudLinked) { cancel(ctx); return }
         val now = java.time.LocalDateTime.now()
         var t = now.withHour(HOUR).withMinute(MINUTE).withSecond(0).withNano(0)
