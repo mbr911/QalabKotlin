@@ -83,8 +83,6 @@ jobs:
       - name: Configure Telegram webhook and verify service
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          WEBHOOK_SECRET: ${{ env.WEBHOOK_SECRET }}
-          WORKER_URL: ${{ env.WORKER_URL }}
         shell: bash
         run: |
           set -euo pipefail
@@ -104,8 +102,6 @@ jobs:
 
       - name: Show service URL
         if: success()
-        env:
-          WORKER_URL: ${{ env.WORKER_URL }}
         run: |
           {
             echo "## Telegram backup relay deployed"
