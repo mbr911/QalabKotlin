@@ -104,7 +104,7 @@ jobs:
         if: success()
         run: |
           mkdir -p telegram-worker-result
-          printf '%s\\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
+          printf '%s\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
 
       - name: Upload Worker URL for Termux
         if: success()
