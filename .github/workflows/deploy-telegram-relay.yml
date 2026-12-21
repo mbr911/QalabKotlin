@@ -1,0 +1,116 @@
+name: Deploy Telegram Backup Relay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --global wrangler
+
+      - name: Prepare persistent KV namespace
+        working-directory: cloudflare/telegram-relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN}" ]]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret first."
+            exit 1
+          fi
+          KV_LIST="$(wrangler kv namespace list --json)"
+          KV_ID="$(printf '%s' "$KV_LIST" | jq -r '.[] | select(.title == "QALAB_BACKUPS") | .id' | head -n 1)"
+          if [[ -z "$KV_ID" || "$KV_ID" == "null" ]]; then
+            KV_OUTPUT="$(wrangler kv namespace create QALAB_BACKUPS)"
+            KV_ID="$(printf '%s\n' "$KV_OUTPUT" | sed -n 's/.*id = "\([a-f0-9-]*\)".*/\1/p' | head -n 1)"
+          fi
+          if [[ -z "$KV_ID" ]]; then
+            echo "::error::Could not find or create the QALAB_BACKUPS KV namespace."
+            exit 1
+          fi
+          sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$KV_ID/" wrangler.toml
+          echo "KV namespace ready."
+
+      - name: Configure Worker secrets
+        working-directory: cloudflare/telegram-relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${TELEGRAM_BOT_TOKEN}" ]]; then
+            echo "::error::Add the TELEGRAM_BOT_TOKEN repository secret first."
+            exit 1
+          fi
+          WEBHOOK_SECRET="$(openssl rand -hex 32)"
+          printf '%s' "$TELEGRAM_BOT_TOKEN" | wrangler secret put TELEGRAM_BOT_TOKEN
+          printf '%s' "$WEBHOOK_SECRET" | wrangler secret put TELEGRAM_WEBHOOK_SECRET
+          echo "WEBHOOK_SECRET=$WEBHOOK_SECRET" >> "$GITHUB_ENV"
+
+      - name: Deploy Worker
+        id: deploy
+        working-directory: cloudflare/telegram-relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUTPUT="$(wrangler deploy 2>&1)"
+          printf '%s\n' "$OUTPUT"
+          WORKER_URL="$(printf '%s\n' "$OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
+          if [[ -z "$WORKER_URL" ]]; then
+            echo "::error::Could not detect the deployed workers.dev URL."
+            exit 1
+          fi
+          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
+          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
+
+      - name: Configure Telegram webhook and verify service
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          WEBHOOK_SECRET: ${{ env.WEBHOOK_SECRET }}
+          WORKER_URL: ${{ env.WORKER_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent "$WORKER_URL/health" >/dev/null; then break; fi
+            sleep 3
+          done
+          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
+            --data-urlencode "secret_token=${WEBHOOK_SECRET}" > webhook-result.json
+          if ! jq -e '.ok == true' webhook-result.json >/dev/null; then
+            cat webhook-result.json
+            echo "::error::Telegram webhook setup failed."
+            exit 1
+          fi
+          echo "Telegram webhook configured."
+
+      - name: Show service URL
+        if: success()
+        env:
+          WORKER_URL: ${{ env.WORKER_URL }}
+        run: |
+          {
+            echo "## Telegram backup relay deployed"
+            echo
+            echo "Worker URL: `$WORKER_URL`"
+            echo
+            echo "Copy this URL into Qalab > Settings > Cloud backup > Server URL."
+          } >> "$GITHUB_STEP_SUMMARY"
