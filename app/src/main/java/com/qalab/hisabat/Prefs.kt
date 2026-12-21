@@ -23,7 +23,13 @@ class Prefs(ctx: Context) {
         }
     }
 
-    var theme by mutableStateOf(sp.getString("theme", "system") ?: "system")   // system | light | dark | material
+    var theme by mutableStateOf(
+        (sp.getString("theme", "system") ?: "system").let { stored ->
+            if (stored == "material") sp.getString("themeBeforeMaterial", "system") ?: "system" else stored
+        }.let { it.takeIf { mode -> mode in setOf("system", "light", "dark") } ?: "system" }
+    ) // system | light | dark
+    var materialEnabled by mutableStateOf(sp.getBoolean("materialEnabled", sp.getString("theme", "system") == "material"))
+    var amoledDark by mutableStateOf(sp.getBoolean("amoledDark", false))
     var accent by mutableStateOf(sp.getString("accent", "teal") ?: "teal")
     var navStyle by mutableStateOf(sp.getString("nav", "bar") ?: "bar")        // bar | pill
     var iconsOnly by mutableStateOf(sp.getBoolean("iconsOnly", false))
@@ -106,11 +112,9 @@ class Prefs(ctx: Context) {
     }
 
     fun updateTheme(v: String) {
-        if (v != "material") {
-            sp.edit().putString("themeBeforeMaterial", v).apply()
-        }
-        theme = v
-        sp.edit().putString("theme", v).apply()
+        val mode = v.takeIf { it in setOf("system", "light", "dark") } ?: "system"
+        theme = mode
+        sp.edit().putString("theme", mode).apply()
     }
 
     fun updateAccent(v: String) {
@@ -119,17 +123,13 @@ class Prefs(ctx: Context) {
     }
 
     fun updateMaterialColors(enabled: Boolean) {
-        if (enabled) {
-            if (theme != "material") {
-                sp.edit().putString("themeBeforeMaterial", theme).apply()
-            }
-            theme = "material"
-            sp.edit().putString("theme", "material").apply()
-        } else if (theme == "material") {
-            val previous = sp.getString("themeBeforeMaterial", "system") ?: "system"
-            theme = previous.takeIf { it in setOf("system", "light", "dark") } ?: "system"
-            sp.edit().putString("theme", theme).apply()
-        }
+        materialEnabled = enabled
+        sp.edit().putBoolean("materialEnabled", enabled).apply()
+    }
+
+    fun updateAmoledDark(enabled: Boolean) {
+        amoledDark = enabled
+        sp.edit().putBoolean("amoledDark", enabled).apply()
     }
     fun updateNav(v: String) { navStyle = v; sp.edit().putString("nav", v).apply() }
     fun updateIconsOnly(v: Boolean) { iconsOnly = v; sp.edit().putBoolean("iconsOnly", v).apply() }
