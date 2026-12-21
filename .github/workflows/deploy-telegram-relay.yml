@@ -7,6 +7,7 @@ on:
       - chatgpt-edits
     paths:
       - .github/workflows/deploy-telegram-relay.yml
+      - cloudflare/telegram-relay/src/worker.ts
 
 permissions:
   contents: read
