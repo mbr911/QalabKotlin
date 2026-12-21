@@ -246,7 +246,7 @@ fun NavBar(sel: Int, onSel: (Int) -> Unit, prefs: Prefs) {
     val cs = MaterialTheme.colorScheme
     if (prefs.navStyle == "pill") {
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-            Surface(shape = CircleShape, color = cs.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 8.dp) {
+            Surface(shape = CircleShape, color = cs.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 0.dp) {
                 Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     navItems.forEachIndexed { i, item ->
                         val on = i == sel
