@@ -2760,7 +2760,7 @@ fun UpdatePrompt() {
     }
     DisposableEffect(cachePrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "latest_update") {
+            if (key == "latest_update" || key == AppUpdater.CACHE_CHECKED_AT) {
                 update = AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
             }
         }
