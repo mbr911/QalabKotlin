@@ -2728,6 +2728,17 @@ fun UpdatePrompt() {
     }
     var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
 
+    LaunchedEffect(Unit) {
+        try {
+            val latest = AppUpdater.check(ctx)
+            AppUpdater.cacheUpdate(ctx, latest)
+            update = latest?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
+        } catch (_: Exception) {
+            // Keep the last cached update available when the startup check fails.
+            update = AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) }
+        }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
