@@ -24,6 +24,7 @@ class Prefs(ctx: Context) {
     }
 
     var theme by mutableStateOf(sp.getString("theme", "system") ?: "system")   // system | light | dark | material
+    var accent by mutableStateOf(sp.getString("accent", "teal") ?: "teal")
     var navStyle by mutableStateOf(sp.getString("nav", "bar") ?: "bar")        // bar | pill
     var iconsOnly by mutableStateOf(sp.getBoolean("iconsOnly", false))
     // الدخول بالبصمة من شاشة تسجيل الدخول
@@ -110,6 +111,11 @@ class Prefs(ctx: Context) {
         }
         theme = v
         sp.edit().putString("theme", v).apply()
+    }
+
+    fun updateAccent(v: String) {
+        accent = v
+        sp.edit().putString("accent", v).apply()
     }
 
     fun updateMaterialColors(enabled: Boolean) {
