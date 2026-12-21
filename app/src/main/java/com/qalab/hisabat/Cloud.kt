@@ -96,14 +96,14 @@ object CloudBackup {
         c.readTimeout = 60000
         c.setRequestProperty("Authorization", "Bearer $token")
         c.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        c.setRequestProperty("X-Upload-Content-Type", "application/gzip")
+        c.setRequestProperty("X-Upload-Content-Type", "application/octet-stream")
         c.setRequestProperty("X-Upload-Content-Length", data.size.toString())
         c.doOutput = true
         c.setFixedLengthStreamingMode(meta.size)
         c.outputStream.use { it.write(meta) }
         if (c.responseCode !in 200..299) throw IOException("Drive " + c.responseCode)
         val loc = c.getHeaderField("Location") ?: throw IOException("Drive: no upload location")
-        call("PUT", loc, token, data, "application/gzip")
+        call("PUT", loc, token, data, "application/octet-stream")
     }
 
     fun download(token: String, id: String): ByteArray = call("GET", "$API/drive/v3/files/$id?alt=media", token)
@@ -119,10 +119,12 @@ object CloudBackup {
             return "⚠ تخطّيت النسخ: بيانات الجهاز فاضية وفي نسخة سابقة (استرجعها أول)"
         }
         val raw = repo.exportJson().toByteArray(Charsets.UTF_8)
+        check(SecureBackup.isConfigured(ctx)) { "اضبط كلمة مرور النسخ الاحتياطي أولاً" }
         val bos = ByteArrayOutputStream()
         GZIPOutputStream(bos).use { it.write(raw) }
-        val name = "qalab-" + nowStr().replace("T", "-").replace(":", "") + ".json.gz"
-        upload(token, name, bos.toByteArray())
+        val encrypted = SecureBackup.encrypt(ctx, bos.toByteArray())
+        val name = "qalab-" + nowStr().replace("T", "-").replace(":", "") + ".qbackup"
+        upload(token, name, encrypted)
         try {
             val files = list(token)
             files.filter { it.name != name }.forEach { delete(token, it.id) }
