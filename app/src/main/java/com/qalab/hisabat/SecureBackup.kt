@@ -135,4 +135,35 @@ object SecureBackup {
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
         return cipher.doFinal(ciphertext)
     }
+    fun deriveTelegramAuthToken(email: String, password: String): String {
+        require(password.length >= 10) { "كلمة مرور النسخ غير صالحة" }
+        val normalized = email.trim().lowercase()
+        val salt = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(("qalab-telegram-auth-v1|" + normalized).toByteArray(Charsets.UTF_8))
+            .copyOf(16)
+        return b64(derive(password, salt, ITERATIONS))
+    }
+
+    fun cacheTelegramAuthToken(ctx: Context, email: String, password: String) {
+        val token = deriveTelegramAuthToken(email, password).toByteArray(Charsets.UTF_8)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, wrappingKey())
+        val wrapped = cipher.doFinal(token)
+        prefs(ctx).edit()
+            .putString("telegram_email", email.trim().lowercase())
+            .putString("telegram_wrap_iv", b64(cipher.iv))
+            .putString("telegram_wrapped_token", b64(wrapped))
+            .apply()
+    }
+
+    fun cachedTelegramAuthToken(ctx: Context, email: String): String? = try {
+        val p = prefs(ctx)
+        if (p.getString("telegram_email", "") != email.trim().lowercase()) return null
+        val iv = p.getString("telegram_wrap_iv", null) ?: return null
+        val wrapped = p.getString("telegram_wrapped_token", null) ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, unb64(iv)))
+        cipher.doFinal(unb64(wrapped)).toString(Charsets.UTF_8)
+    } catch (_: Exception) { null }
+
 }
