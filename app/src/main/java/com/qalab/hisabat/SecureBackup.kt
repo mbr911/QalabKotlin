@@ -125,15 +125,18 @@ object SecureBackup {
         val nonce = unb64(envelope.getString("nonce"))
         val ciphertext = unb64(envelope.getString("ciphertext"))
         val cachedSalt = try { unb64(prefs(ctx).getString("salt", null) ?: "") } catch (_: Exception) { ByteArray(0) }
-        val key = if (password.isNullOrEmpty() && cachedSalt.contentEquals(salt)) {
+        val usingPassword = !password.isNullOrEmpty()
+        val key = if (!usingPassword && cachedSalt.contentEquals(salt)) {
             cachedKey(ctx) ?: throw IllegalStateException("مفتاح هذا الجهاز غير متاح؛ أدخل كلمة مرور النسخ")
         } else {
-            require(!password.isNullOrEmpty()) { "أدخل كلمة مرور النسخ الاحتياطي" }
-            derive(password, salt, iterations).also { cacheKey(ctx, salt, it) }
+            require(usingPassword) { "أدخل كلمة مرور النسخ الاحتياطي" }
+            derive(password!!, salt, iterations)
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
-        return cipher.doFinal(ciphertext)
+        val plaintext = cipher.doFinal(ciphertext)
+        if (usingPassword) cacheKey(ctx, salt, key)
+        return plaintext
     }
     fun deriveTelegramAuthToken(email: String, password: String): String {
         require(password.length >= 10) { "كلمة مرور النسخ غير صالحة" }
