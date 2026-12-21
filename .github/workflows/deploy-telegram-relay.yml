@@ -2,6 +2,11 @@ name: Deploy Telegram Backup Relay
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - chatgpt-edits
+    paths:
+      - .github/workflows/deploy-telegram-relay.yml
 
 permissions:
   contents: read
