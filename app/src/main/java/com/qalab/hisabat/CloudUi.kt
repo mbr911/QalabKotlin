@@ -235,16 +235,22 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             },
             confirmButton = {
                 TextButton(onClick = {
-                    try {
-                        require(backupPassword == backupPasswordConfirm) { "كلمتا المرور غير متطابقتين" }
-                        SecureBackup.setPassword(ctx, backupPassword)
-                        prefs.setStatus("✓ تم تفعيل تشفير النسخ الاحتياطي")
-                        passwordMode = ""
-                        backupPassword = ""
-                        backupPasswordConfirm = ""
-                        toast(ctx, "تم تفعيل حماية النسخ")
-                    } catch (e: Exception) {
-                        toast(ctx, e.message ?: "تعذر إعداد كلمة المرور")
+                    if (backupPassword != backupPasswordConfirm) {
+                        toast(ctx, "كلمتا المرور غير متطابقتين")
+                    } else {
+                        val chosenPassword = backupPassword
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.Default) { SecureBackup.setPassword(ctx, chosenPassword) }
+                                prefs.setStatus("✓ تم تفعيل تشفير النسخ الاحتياطي")
+                                passwordMode = ""
+                                backupPassword = ""
+                                backupPasswordConfirm = ""
+                                toast(ctx, "تم تفعيل حماية النسخ")
+                            } catch (e: Exception) {
+                                toast(ctx, e.message ?: "تعذر إعداد كلمة المرور")
+                            }
+                        }
                     }
                 }) { Text("حفظ") }
             },
