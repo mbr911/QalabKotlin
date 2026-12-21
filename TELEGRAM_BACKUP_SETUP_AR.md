@@ -29,6 +29,8 @@ bash cloudflare/telegram-relay/scripts/deploy-termux.sh
 
 في نهاية العملية حيظهر رابط شبيه بـ `https://qalab-telegram-relay.<your-subdomain>.workers.dev`. انسخه؛ ده رابط الخادم المطلوب داخل التطبيق.
 
+**احتفظ بملف** `cloudflare/telegram-relay/wrangler.toml` **في نسخة Termux**؛ السكربت بكتب داخله معرّف KV الخاص بحسابك، وحذف الملف أو استبداله بالنسخة الأصلية ممكن يربط Worker بمخزن جديد فارغ.
+
 ## 3. ربط Telegram من قِلاب
 
 1. افتح **الإعدادات ← النسخ السحابي التلقائي**.
