@@ -100,6 +100,21 @@ jobs:
           fi
           echo "Telegram webhook configured."
 
+      - name: Save Worker URL artifact
+        if: success()
+        run: |
+          mkdir -p telegram-worker-result
+          printf '%s\\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
+
+      - name: Upload Worker URL for Termux
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telegram-worker-url
+          path: telegram-worker-result/worker-url.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Show service URL
         if: success()
         run: |
