@@ -112,17 +112,21 @@ object CloudBackup {
 
     fun gunzip(b: ByteArray): String = GZIPInputStream(ByteArrayInputStream(b)).use { it.readBytes() }.toString(Charsets.UTF_8)
 
+    fun encryptedPayload(ctx: Context, repo: Repo): ByteArray {
+        check(SecureBackup.isConfigured(ctx)) { "اضبط كلمة مرور النسخ الاحتياطي أولاً" }
+        val raw = repo.exportJson().toByteArray(Charsets.UTF_8)
+        val bos = ByteArrayOutputStream()
+        GZIPOutputStream(bos).use { it.write(raw) }
+        return SecureBackup.encrypt(ctx, bos.toByteArray())
+    }
+
     /** يرفع نسخة جديدة ويحتفظ بآخر نسخة واحدة سحابية. يرجّع رسالة الحالة */
     fun backup(ctx: Context, repo: Repo, token: String): String {
         val existing = list(token)
         if (repo.data.isEmpty() && existing.isNotEmpty()) {
             return "⚠ تخطّيت النسخ: بيانات الجهاز فاضية وفي نسخة سابقة (استرجعها أول)"
         }
-        val raw = repo.exportJson().toByteArray(Charsets.UTF_8)
-        check(SecureBackup.isConfigured(ctx)) { "اضبط كلمة مرور النسخ الاحتياطي أولاً" }
-        val bos = ByteArrayOutputStream()
-        GZIPOutputStream(bos).use { it.write(raw) }
-        val encrypted = SecureBackup.encrypt(ctx, bos.toByteArray())
+        val encrypted = encryptedPayload(ctx, repo)
         val name = "qalab-" + nowStr().replace("T", "-").replace(":", "") + ".qbackup"
         upload(token, name, encrypted)
         try {
