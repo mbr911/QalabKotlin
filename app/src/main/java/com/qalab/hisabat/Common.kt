@@ -74,7 +74,7 @@ fun AppDialog(
                 modifier = if (fillMax) Modifier.fillMaxSize().padding(16.dp) else Modifier.fillMaxWidth().padding(20.dp).wrapContentHeight(),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 12.dp
+                shadowElevation = 0.dp
             ) {
                 content()
             }
