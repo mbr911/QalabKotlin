@@ -239,7 +239,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             if (p.telegramLinked && p.telegramWorkerUrl.isNotBlank()) {
                 val telegramToken = SecureBackup.cachedTelegramAuthToken(app, p.ownerEmail)
                 if (telegramToken == null) {
-                    p.setTelegramStatus("⚠ أعد ربط تيليجرام من الإعدادات")
+                    p.updateTelegramStatus("⚠ أعد ربط تيليجرام من الإعدادات")
                 } else {
                     val result = withContext(Dispatchers.IO) {
                         if (repo.data.isEmpty() && TelegramBackup.hasBackup(p.telegramWorkerUrl, p.ownerEmail, telegramToken)) {
@@ -253,7 +253,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                             }
                         }
                     }
-                    p.setTelegramStatus(result)
+                    p.updateTelegramStatus(result)
                 }
             }
         } catch (e: Exception) {
