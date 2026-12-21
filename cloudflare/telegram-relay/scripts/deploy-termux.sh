@@ -32,8 +32,8 @@ printf '%s' "$BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN
 printf '%s' "$WEBHOOK_SECRET" | npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
 
 DEPLOY_OUTPUT="$(npx wrangler deploy)"
-printf '%s\\n' "$DEPLOY_OUTPUT"
-WORKER_URL="$(printf '%s\\n' "$DEPLOY_OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\\.workers\\.dev' | head -n 1)"
+printf '%s\n' "$DEPLOY_OUTPUT"
+WORKER_URL="$(printf '%s\n' "$DEPLOY_OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
 if [[ -z "$WORKER_URL" ]]; then
   echo "ما قدرت أستخرج رابط Worker من ناتج النشر. انسخ الرابط الظاهر فوق واحتفظ بيه."
   exit 1
