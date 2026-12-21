@@ -1853,7 +1853,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 SettingsSwitchRow(
-                    label = "خط التطبيق المخصص",
+                    label = if (prefs.useCustomFont) "خط التطبيق" else "خط الهاتف",
                     checked = prefs.useCustomFont
                 ) {
                     prefs.useCustomFont = it
