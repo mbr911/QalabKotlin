@@ -232,12 +232,15 @@ class Prefs(ctx: Context) {
         cloudStatus = ""
         restoreDone = false
         restoreAsked = false
+        telegramLinked = false
+        telegramStatus = ""
         sp.edit()
             .remove("ownerName").remove("ownerEmail")
             .remove("codeHash").remove("codeSalt").remove("codeIter").remove("codeLen")
             .putBoolean("bioLogin", false)
             .putBoolean("autoBackup", false)
-            .remove("cloudEmail").remove("cloudStatus")
+            .remove("cloudEmail").remove("cloudStatus").remove("telegramStatus")
+            .putBoolean("telegramLinked", false)
             .putBoolean("restoreDone", false).putBoolean("restoreAsked", false)
             .apply()
     }
