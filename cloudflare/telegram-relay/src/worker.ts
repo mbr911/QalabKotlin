@@ -1,3 +1,4 @@
+// Telegram backup relay entrypoint.
 export interface Env {
   BACKUPS: KVNamespace;
   TELEGRAM_BOT_TOKEN: string;
