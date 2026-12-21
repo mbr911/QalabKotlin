@@ -132,9 +132,18 @@ async function route(request: Request, env: Env): Promise<Response> {
       ...auth.user,
       fileId,
       fileSize: Number(sent.document.file_size || bytes.byteLength),
+      messageId: Number(sent.message_id),
       backedUpAt: new Date().toISOString()
     };
     await env.BACKUPS.put(`user:${auth.email}`, JSON.stringify(next));
+    if (auth.user.messageId) {
+      try {
+        await telegram(env, "deleteMessage", new URLSearchParams({
+          chat_id: String(auth.user.chatId),
+          message_id: String(auth.user.messageId)
+        }));
+      } catch (_error) { /* Keep the new backup even if Telegram cannot delete the previous message. */ }
+    }
     return json({ ok: true, size: next.fileSize, backedUpAt: next.backedUpAt });
   }
 
