@@ -32,7 +32,6 @@ jobs:
             echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret first."
             exit 1
           fi
-          # Normalize common copy/paste wrappers before Wrangler builds the Authorization header.
           CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*Bearer[[:space:]]+//I; s/^["'\''"]|["'\''"]$//g')"
           if [[ ! "$CLOUDFLARE_API_TOKEN" =~ ^[A-Za-z0-9_-]{30,}$ ]]; then
             echo "::error::CLOUDFLARE_API_TOKEN has an unexpected format. Re-save the Cloudflare API token without a Bearer prefix, quotes, or spaces."
@@ -76,10 +75,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           OUTPUT="$(wrangler deploy 2>&1)"
+          DEPLOY_STATUS=$?
           printf '%s\n' "$OUTPUT"
-          WORKER_URL="$(printf '%s\n' "$OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1)"
+          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
+            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. See the error above."
+            exit "$DEPLOY_STATUS"
+          fi
+          WORKER_URL="$(printf '%s\n' "$OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1 || true)"
           if [[ -z "$WORKER_URL" ]]; then
             echo "::error::Could not detect the deployed workers.dev URL."
             exit 1
