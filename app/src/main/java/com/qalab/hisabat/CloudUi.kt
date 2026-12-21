@@ -68,7 +68,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                             toast(ctx, "ما في نسخة سحابية في حسابك")
                         } else {
                             val bytes = withContext(Dispatchers.IO) { CloudBackup.download(t, list.first().id) }
-                            if (SecureBackup.isEncrypted(bytes) && !SecureBackup.hasCachedKey(ctx)) {
+                            if (SecureBackup.isEncrypted(bytes) && !SecureBackup.canDecryptWithCachedKey(ctx, bytes)) {
                                 encryptedRestore = bytes
                                 passwordMode = "restore"
                             } else {
