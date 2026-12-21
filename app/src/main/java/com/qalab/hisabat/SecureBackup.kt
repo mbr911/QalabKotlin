@@ -156,14 +156,16 @@ object SecureBackup {
             .apply()
     }
 
-    fun cachedTelegramAuthToken(ctx: Context, email: String): String? = try {
-        val p = prefs(ctx)
-        if (p.getString("telegram_email", "") != email.trim().lowercase()) return null
-        val iv = p.getString("telegram_wrap_iv", null) ?: return null
-        val wrapped = p.getString("telegram_wrapped_token", null) ?: return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, unb64(iv)))
-        cipher.doFinal(unb64(wrapped)).toString(Charsets.UTF_8)
-    } catch (_: Exception) { null }
+    fun cachedTelegramAuthToken(ctx: Context, email: String): String? {
+        return try {
+            val p = prefs(ctx)
+            if (p.getString("telegram_email", "") != email.trim().lowercase()) return null
+            val iv = p.getString("telegram_wrap_iv", null) ?: return null
+            val wrapped = p.getString("telegram_wrapped_token", null) ?: return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, unb64(iv)))
+            cipher.doFinal(unb64(wrapped)).toString(Charsets.UTF_8)
+        } catch (_: Exception) { null }
+    }
 
 }
