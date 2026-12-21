@@ -122,8 +122,12 @@ class MainActivity : ComponentActivity() {
             }
             if (info?.state == androidx.work.WorkInfo.State.SUCCEEDED && AppUpdater.canInstallPackages(this@MainActivity)) {
                 val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH)
-                if (!path.isNullOrBlank() && path != installLaunchPath) {
+                val attemptedPath = getSharedPreferences("qalab_update_install", MODE_PRIVATE)
+                    .getString("attempted_path", null)
+                if (!path.isNullOrBlank() && path != installLaunchPath && path != attemptedPath) {
                     installLaunchPath = path
+                    getSharedPreferences("qalab_update_install", MODE_PRIVATE)
+                        .edit().putString("attempted_path", path).apply()
                     try {
                         AppUpdater.installDownloaded(this@MainActivity, path)
                     } catch (error: Exception) {
