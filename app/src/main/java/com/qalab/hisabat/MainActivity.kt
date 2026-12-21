@@ -113,6 +113,20 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
+            val info = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                androidx.work.WorkManager.getInstance(applicationContext)
+                    .getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME).get().firstOrNull()
+            }
+            if (info?.state == androidx.work.WorkInfo.State.SUCCEEDED && AppUpdater.canInstallPackages(this@MainActivity)) {
+                val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH)
+                if (!path.isNullOrBlank()) {
+                    try {
+                        AppUpdater.installDownloaded(this@MainActivity, path)
+                    } catch (error: Exception) {
+                        toast(this@MainActivity, error.message ?: "تعذر فتح مثبت التحديث")
+                    }
+                }
+            }
             AppUpdater.cleanupInstalledUpdate(applicationContext)
         }
     }
