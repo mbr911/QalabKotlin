@@ -2079,7 +2079,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                             "⚠ تخطّينا النسخ: بيانات الجهاز فاضية وفي نسخة Telegram سابقة"
                                         } else {
                                             val payload = CloudBackup.encryptedPayload(ctx, repo)
-                                            if (payload.size > 20 * 1024 * 1024) {
+                                            if (payload.size > 20_000_000) {
                                                 "⚠ حجم النسخة أكبر من 20 MB؛ ما حنرفع نسخة غير قابلة للاستعادة"
                                             } else {
                                                 TelegramBackup.upload(prefs.telegramWorkerUrl, prefs.ownerEmail, token, payload)
