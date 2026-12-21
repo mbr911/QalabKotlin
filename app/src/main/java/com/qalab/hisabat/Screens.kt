@@ -2727,6 +2727,29 @@ fun UpdatePrompt() {
         mutableStateOf(AppUpdater.cachedUpdate(ctx)?.takeUnless { AppUpdater.isDeferred(ctx, it.version) })
     }
     var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+    var permissionRequestedForPath by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val info = withContext(Dispatchers.IO) {
+                WorkManager.getInstance(ctx).getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME).get().firstOrNull()
+            }
+            if (info?.state == WorkInfo.State.SUCCEEDED) {
+                val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH).orEmpty()
+                if (path.isNotBlank() && path != permissionRequestedForPath) {
+                    if (AppUpdater.canInstallPackages(ctx)) {
+                        permissionRequestedForPath = path
+                        AppUpdater.installDownloaded(ctx, path)
+                    } else {
+                        permissionRequestedForPath = path
+                        toast(ctx, "اكتمل التنزيل. اسمح لقلاب بتثبيت التطبيقات، وبعد الرجوع حتفتح نافذة التثبيت تلقائياً.")
+                        AppUpdater.openInstallPermission(ctx)
+                    }
+                }
+            }
+            delay(700)
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
