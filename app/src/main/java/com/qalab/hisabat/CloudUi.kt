@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -229,8 +230,8 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             text = {
                 androidx.compose.foundation.layout.Column {
                     Text("حدد كلمة مرور مستقلة من 10 أحرف أو أكثر. حتحتاجها عند استعادة النسخة على جهاز جديد، وما حنطلبها في النسخ اليومية على الجهاز الحالي.")
-                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, singleLine = true)
-                    OutlinedTextField(value = backupPasswordConfirm, onValueChange = { backupPasswordConfirm = it }, label = { Text("تأكيد كلمة المرور") }, singleLine = true)
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = backupPasswordConfirm, onValueChange = { backupPasswordConfirm = it }, label = { Text("تأكيد كلمة المرور") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 }
             },
             confirmButton = {
