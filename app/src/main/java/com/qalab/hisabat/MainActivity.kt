@@ -111,6 +111,13 @@ class MainActivity : ComponentActivity() {
     }
 
 
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch {
+            AppUpdater.checkAndCache(applicationContext)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
