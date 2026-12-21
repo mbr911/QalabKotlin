@@ -10,6 +10,7 @@ type UserRecord = {
   fileId?: string;
   fileSize?: number;
   backedUpAt?: string;
+  messageId?: number;
 };
 
 const MAX_RESTORABLE_BYTES = 20 * 1024 * 1024;
