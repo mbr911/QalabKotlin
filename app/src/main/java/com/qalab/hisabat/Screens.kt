@@ -161,9 +161,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
     var editingOrder by remember { mutableStateOf<String?>(null) }
     var showAllTrips by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
-    var showToCollectDialog by remember { mutableStateOf(false) }
-    var showToPayDialog by remember { mutableStateOf(false) }
-    var showOperatingExpensesDialog by remember { mutableStateOf(false) }
+    var selectedHomePanel by remember { mutableStateOf<String?>(null) }
 
     val today = java.time.LocalDate.now()
     val dayOfWeek = today.dayOfWeek
@@ -208,7 +206,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Card(
-                                modifier = Modifier.weight(1f).clickable { showToCollectDialog = true },
+                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = "customers" },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
@@ -222,7 +220,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                                 }
                             }
                             Card(
-                                modifier = Modifier.weight(1f).clickable { showToPayDialog = true },
+                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = "loaders" },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
@@ -236,7 +234,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                                 }
                             }
                             Card(
-                                modifier = Modifier.weight(1f).clickable { showOperatingExpensesDialog = true },
+                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = "expenses" },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
@@ -249,6 +247,16 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                                     Text("${d.diesel.size} عملية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (selectedHomePanel != null) {
+                    item(key = "home-inline-details") {
+                        when (selectedHomePanel) {
+                            "customers" -> ToCollectDialog(repo, prefs) { selectedHomePanel = null }
+                            "loaders" -> ToPayDialog(repo, prefs) { selectedHomePanel = null }
+                            "expenses" -> OperatingExpensesDialog(repo) { selectedHomePanel = null }
                         }
                     }
                 }
@@ -395,15 +403,6 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
     if (showTrash) {
         TrashDialog(repo, prefs) { showTrash = false }
     }
-    if (showToCollectDialog) {
-        ToCollectDialog(repo, prefs) { showToCollectDialog = false }
-    }
-    if (showToPayDialog) {
-        ToPayDialog(repo, prefs) { showToPayDialog = false }
-    }
-    if (showOperatingExpensesDialog) {
-        OperatingExpensesDialog(repo) { showOperatingExpensesDialog = false }
-    }
 }
 
 @Composable
@@ -418,7 +417,7 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
     val totalOther = remember(d.diesel) { d.diesel.filter { !it.isDiesel }.sumOf { it.amount } }
     val total = totalFuel + totalOther
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -428,7 +427,7 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                             Text("مصاريف التشغيل", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("الإجمالي: ${fmtc(total)}", style = MaterialTheme.typography.bodyMedium, color = badColor(), fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إغلاق") }
                     }
                     Spacer(Modifier.height(12.dp))
 
@@ -447,12 +446,12 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
 
                     if (d.diesel.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                             Text("لا يوجد مصاريف تشغيل مسجلة", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(
-                            Modifier.fillMaxWidth().weight(1f),
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
                             contentPadding = PaddingValues(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -561,7 +560,7 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
     var payForCustomer by remember { mutableStateOf<String?>(null) }
     var stmtForCustomer by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -571,17 +570,17 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             Text("العايزين منهم (الزبائن)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("الإجمالي: ${fmtc(toCollect.sumOf { it.second })}", style = MaterialTheme.typography.bodyMedium, color = goodColor(), fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إغلاق") }
                     }
                     Spacer(Modifier.height(12.dp))
 
                     if (toCollect.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                             Text("لا يوجد مستحقات على الزبائن", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(
-                            Modifier.fillMaxWidth().weight(1f),
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
                             contentPadding = PaddingValues(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -637,7 +636,7 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
     var payForLoader by remember { mutableStateOf<String?>(null) }
     var stmtForLoader by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -647,17 +646,17 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             Text("العايزين مني (اللوادر)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("الإجمالي: ${fmtc(toPay.sumOf { it.second })}", style = MaterialTheme.typography.bodyMedium, color = badColor(), fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إغلاق") }
                     }
                     Spacer(Modifier.height(12.dp))
 
                     if (toPay.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                             Text("لا يوجد مستحقات للوادر", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(
-                            Modifier.fillMaxWidth().weight(1f),
+                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
                             contentPadding = PaddingValues(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
