@@ -2,6 +2,9 @@ name: Deploy Telegram Backup Relay
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - chatgpt-edits
 
 permissions:
   contents: read
@@ -67,6 +70,15 @@ jobs:
           printf '%s' "$TELEGRAM_BOT_TOKEN" | wrangler secret put TELEGRAM_BOT_TOKEN
           printf '%s' "$WEBHOOK_SECRET" | wrangler secret put TELEGRAM_WEBHOOK_SECRET
           echo "WEBHOOK_SECRET=$WEBHOOK_SECRET" >> "$GITHUB_ENV"
+
+      - name: Verify Cloudflare account access
+        working-directory: cloudflare/telegram-relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          wrangler whoami
+          echo "Cloudflare authentication and account discovery succeeded."
 
       - name: Deploy Worker
         id: deploy
