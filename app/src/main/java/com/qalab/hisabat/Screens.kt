@@ -2083,6 +2083,9 @@ fun UpdateSettingsCard() {
 
     LaunchedEffect(Unit) {
         while (true) {
+            if (update != null && AppUpdater.isDeferred(ctx, update!!.version)) {
+                update = null
+            }
             val info = withContext(Dispatchers.IO) {
                 WorkManager.getInstance(ctx)
                     .getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME)
@@ -2725,19 +2728,6 @@ fun UpdatePrompt() {
     }
     var pendingUpdate by remember { mutableStateOf<AppUpdate?>(null) }
 
-    fun startDownload(selected: AppUpdate) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingUpdate = selected
-            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            AppUpdater.download(ctx, selected)
-            update = null
-            toast(ctx, "بدأ تنزيل التحديث في الخلفية")
-        }
-    }
-
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -2749,6 +2739,19 @@ fun UpdatePrompt() {
             toast(ctx, "بدأ تنزيل التحديث في الخلفية")
         } else if (!granted) {
             toast(ctx, "اسمح بإشعارات قلاب عشان تتابع تنزيل التحديث")
+        }
+    }
+
+    fun startDownload(selected: AppUpdate) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingUpdate = selected
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            AppUpdater.download(ctx, selected)
+            update = null
+            toast(ctx, "بدأ تنزيل التحديث في الخلفية")
         }
     }
 
