@@ -266,7 +266,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             text = {
                 androidx.compose.foundation.layout.Column {
                     Text("أدخل كلمة المرور التي استخدمتها عند تفعيل النسخ الاحتياطي. لو نسيتها، ما حنقدر نفك تشفير النسخة.")
-                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, singleLine = true)
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 }
             },
             confirmButton = {
