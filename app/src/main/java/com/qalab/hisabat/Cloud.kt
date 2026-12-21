@@ -209,6 +209,11 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val app = applicationContext
         val p = Prefs(app)
         if (!p.autoBackup) return Result.success()
+        if (!SecureBackup.isConfigured(app) || !SecureBackup.hasCachedKey(app)) {
+            p.updateAutoBackup(false)
+            p.setStatus("⚠ أوقفنا النسخ التلقائي: إعداد كلمة مرور النسخ الاحتياطي مطلوب من الإعدادات")
+            return Result.success()
+        }
         val repo = Repo(app)
         var retry = false
         try {
