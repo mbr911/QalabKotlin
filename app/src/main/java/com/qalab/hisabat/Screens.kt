@@ -1167,29 +1167,35 @@ fun RecordsScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
 fun PartyList(repo: Repo, prefs: Prefs, kind: String) {
     val d = repo.data
     val isLoader = kind == "loader"
-    var editing by remember(kind) { mutableStateOf<String?>(null) }   // "" = جديد، غير كده معرّف للتعديل
+    var editing by remember(kind) { mutableStateOf<String?>(null) }   // "" = new, otherwise edit ID
     var stmtFor by remember(kind) { mutableStateOf<String?>(null) }
-    Page {
-        item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                Button(
-                    onClick = { editing = "" },
-                    modifier = Modifier.wrapContentWidth(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("إضافة")
-                }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        // Keep the add action in the fixed header, outside the scrolling records.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            Button(
+                onClick = { editing = "" },
+                modifier = Modifier.wrapContentWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("إضافة")
             }
         }
-        if (isLoader) {
-            items(d.loaders, key = { it.id }) { x ->
-                PartyCard(repo, kind, x.id, x.name, x.phone, { editing = x.id }, { stmtFor = x.id })
-            }
-        } else {
-            items(d.customers, key = { it.id }) { x ->
-                PartyCard(repo, kind, x.id, x.name, x.phone, { editing = x.id }, { stmtFor = x.id })
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (isLoader) {
+                items(d.loaders, key = { it.id }) { x ->
+                    PartyCard(repo, kind, x.id, x.name, x.phone, { editing = x.id }, { stmtFor = x.id })
+                }
+            } else {
+                items(d.customers, key = { it.id }) { x ->
+                    PartyCard(repo, kind, x.id, x.name, x.phone, { editing = x.id }, { stmtFor = x.id })
+                }
             }
         }
     }
@@ -1224,32 +1230,37 @@ fun PartyCard(
 @Composable
 fun ProductList(repo: Repo) {
     val d = repo.data
-    var editingProduct by remember { mutableStateOf<String?>(null) } // "" = جديد، غير كده معرف للتعديل
+    var editingProduct by remember { mutableStateOf<String?>(null) } // "" = new, otherwise edit ID
 
-    Page {
-        item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                Button(
-                    onClick = { editingProduct = "" },
-                    modifier = Modifier.wrapContentWidth(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("إضافة")
-                }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        // Keep the add action in the fixed header, outside the scrolling records.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            Button(
+                onClick = { editingProduct = "" },
+                modifier = Modifier.wrapContentWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("إضافة")
             }
         }
-        items(d.products, key = { it.id }) { p ->
-            Panel(modifier = Modifier.clickable { editingProduct = p.id }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(d.products, key = { it.id }) { p ->
+                Panel(modifier = Modifier.clickable { editingProduct = p.id }) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                        IconButton(onClick = { editingProduct = p.id }) { Icon(Icons.Filled.Edit, "تعديل") }
                     }
-                    IconButton(onClick = { editingProduct = p.id }) { Icon(Icons.Filled.Edit, "تعديل") }
+                    KV("سعر الشراء (للودر)", fmtc(p.buy))
+                    KV("سعر البيع (للزبون)", fmtc(p.sell))
                 }
-                KV("سعر الشراء (للودر)", fmtc(p.buy))
-                KV("سعر البيع (للزبون)", fmtc(p.sell))
             }
         }
     }
