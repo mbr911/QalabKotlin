@@ -10,7 +10,6 @@ import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
 import androidx.annotation.RequiresPermission
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -110,13 +109,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-
-    override fun onStart() {
-        super.onStart()
-        lifecycleScope.launch {
-            AppUpdater.checkAndCache(applicationContext)
-        }
-    }
 
     override fun onResume() {
         super.onResume()
