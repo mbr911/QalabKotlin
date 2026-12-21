@@ -2739,6 +2739,8 @@ fun UpdatePrompt() {
                 if (path.isNotBlank() && path != permissionRequestedForPath) {
                     if (AppUpdater.canInstallPackages(ctx)) {
                         permissionRequestedForPath = path
+                        ctx.getSharedPreferences("qalab_update_install", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("attempted_path", path).apply()
                         AppUpdater.installDownloaded(ctx, path)
                     } else {
                         permissionRequestedForPath = path
