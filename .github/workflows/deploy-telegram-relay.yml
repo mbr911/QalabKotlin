@@ -2,9 +2,6 @@ name: Deploy Telegram Backup Relay
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - chatgpt-edits
 
 permissions:
   contents: read
@@ -79,14 +76,16 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          OUTPUT="$(wrangler deploy 2>&1)"
-          DEPLOY_STATUS=$?
-          printf '%s\n' "$OUTPUT"
+          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
+          set +e
+          wrangler deploy --log-level debug 2>&1 | tee "$LOG_FILE"
+          DEPLOY_STATUS=${PIPESTATUS[0]}
+          set -e
           if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
-            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. See the error above."
+            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. Full Wrangler output is shown above."
             exit "$DEPLOY_STATUS"
           fi
-          WORKER_URL="$(printf '%s\n' "$OUTPUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n 1 || true)"
+          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
           if [[ -z "$WORKER_URL" ]]; then
             echo "::error::Could not detect the deployed workers.dev URL."
             exit 1
