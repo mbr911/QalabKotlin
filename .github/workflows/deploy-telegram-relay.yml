@@ -2,6 +2,12 @@ name: Deploy Telegram Backup Relay
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - chatgpt-edits
+    paths:
+      - ".github/workflows/deploy-telegram-relay.yml"
+      - "cloudflare/telegram-relay/**"
 
 permissions:
   contents: read
@@ -28,28 +34,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${CLOUDFLARE_API_TOKEN}" ]]; then
-            echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret first."
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret."
             exit 1
           fi
-          CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*Bearer[[:space:]]+//I; s/^["]//; s/["]$//')"
-          if [[ ! "$CLOUDFLARE_API_TOKEN" =~ ^[A-Za-z0-9_-]{30,}$ ]]; then
-            echo "::error::CLOUDFLARE_API_TOKEN has an unexpected format. Re-save the Cloudflare API token without a Bearer prefix, quotes, or spaces."
-            exit 1
-          fi
-          export CLOUDFLARE_API_TOKEN
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*Bearer[[:space:]]+//I; s/^["]//; s/["]$//')"
           KV_LIST="$(wrangler kv namespace list)"
-          KV_ID="$(printf '%s' "$KV_LIST" | jq -r 'if type == "array" then .[] | select(.title == "QALAB_BACKUPS") | .id else empty end' 2>/dev/null | head -n 1 || true)"
+          KV_ID="$(printf '%s' "$KV_LIST" | jq -r 'if type == "array" then .[] | select(.title == "QALAB_BACKUPS") | .id else empty end' | head -n 1 || true)"
           if [[ -z "$KV_ID" || "$KV_ID" == "null" ]]; then
             KV_OUTPUT="$(wrangler kv namespace create QALAB_BACKUPS)"
-            KV_ID="$(printf '%s\n' "$KV_OUTPUT" | grep -Eo '[0-9a-f]{32}' | head -n 1)"
+            KV_ID="$(printf '%s\n' "$KV_OUTPUT" | grep -Eo '[0-9a-f]{32}' | head -n 1 || true)"
           fi
-          if [[ -z "$KV_ID" ]]; then
-            echo "::error::Could not find or create the QALAB_BACKUPS KV namespace."
+          if [[ ! "$KV_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Unable to resolve or create QALAB_BACKUPS KV namespace."
             exit 1
           fi
           sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$KV_ID/" wrangler.toml
-          echo "KV namespace ready."
+          echo "Persistent KV namespace is ready."
 
       - name: Configure Worker secrets
         working-directory: cloudflare/telegram-relay
@@ -59,8 +60,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${TELEGRAM_BOT_TOKEN}" ]]; then
-            echo "::error::Add the TELEGRAM_BOT_TOKEN repository secret first."
+          if [[ -z "${TELEGRAM_BOT_TOKEN:-}" ]]; then
+            echo "::error::Missing TELEGRAM_BOT_TOKEN repository secret."
             exit 1
           fi
           WEBHOOK_SECRET="$(openssl rand -hex 32)"
@@ -68,89 +69,57 @@ jobs:
           printf '%s' "$WEBHOOK_SECRET" | wrangler secret put TELEGRAM_WEBHOOK_SECRET
           echo "WEBHOOK_SECRET=$WEBHOOK_SECRET" >> "$GITHUB_ENV"
 
-      - name: Verify Cloudflare account access
+      - name: Verify Cloudflare account
         working-directory: cloudflare/telegram-relay
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           wrangler whoami
-          echo "Cloudflare authentication and account discovery succeeded."
 
-      - name: Register workers.dev subdomain
+      - name: Deploy Worker
+        id: deploy
+        working-directory: cloudflare/telegram-relay
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: f1cd9ab0f5a95ecd7bb571b2b19746fd
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
+          set +e
+          wrangler deploy 2>&1 | tee "$LOG_FILE"
+          DEPLOY_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
+            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS."
+            exit "$DEPLOY_STATUS"
+          fi
+          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
+          if [[ -z "$WORKER_URL" ]]; then
+            echo "::error::Wrangler succeeded but did not report a workers.dev URL."
+            exit 1
+          fi
+          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
+          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
+
+      - name: Verify Worker and configure Telegram webhook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          API_URL="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain"
-          HTTP_STATUS="$(curl --silent --show-error --output response.json --write-out '%{http_code}' "$API_URL" \
-            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")"
-          RESPONSE="$(cat response.json)"
-          SUBDOMAIN=""
-          if [[ "$HTTP_STATUS" == "200" ]]; then
-            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r 'if .success == true then .result.subdomain else empty end')"
-          elif [[ "$HTTP_STATUS" != "404" ]]; then
-            printf '%s\n' "$RESPONSE"
-            echo "::error::Cloudflare subdomain lookup failed with HTTP $HTTP_STATUS."
-            exit 1
-          fi
-
-          if [[ -z "$SUBDOMAIN" ]]; then
-            echo "No workers.dev subdomain is registered; creating qalab-backup."
-            HTTP_STATUS="$(curl --silent --show-error --output response.json --write-out '%{http_code}' -X PUT "$API_URL" \
-              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              -H "Content-Type: application/json" \
-              --data '{"subdomain":"qalab-backup"}')"
-            RESPONSE="$(cat response.json)"
-            if [[ "$HTTP_STATUS" != "200" ]] || ! printf '%s' "$RESPONSE" | jq -e '.success == true' >/dev/null; then
-              printf '%s\n' "$RESPONSE"
-              echo "::error::Cloudflare could not register the workers.dev subdomain (HTTP $HTTP_STATUS)."
-              exit 1
+          HEALTH_OK=false
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl --fail --silent --show-error "$WORKER_URL/health"; then
+              HEALTH_OK=true
+              break
             fi
-            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r '.result.subdomain')"
-          fi
-          if [[ -z "$SUBDOMAIN" ]]; then
-            echo "::error::Cloudflare returned an empty workers.dev subdomain."
-            exit 1
-          fi
-          echo "Registered workers.dev subdomain: $SUBDOMAIN.workers.dev"
-      - name: Deploy Worker
-        id: deploy
-        working-directory: cloudflare/telegram-relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        shell: bash
-        run: |
-          set -uo pipefail
-          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
-          set +e
-          wrangler deploy 2>&1 | tee "$LOG_FILE"
-          DEPLOY_STATUS=${PIPESTATUS[0]}
-          set -e
-          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
-            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. Full Wrangler output is shown above."
-            exit "$DEPLOY_STATUS"
-          fi
-          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
-          if [[ -z "$WORKER_URL" ]]; then
-            echo "::error::Could not detect the deployed workers.dev URL."
-            exit 1
-          fi
-          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
-          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
-
-      - name: Configure Telegram webhook and verify service
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent "$WORKER_URL/health" >/dev/null; then break; fi
             sleep 3
           done
+          if [[ "$HEALTH_OK" != "true" ]]; then
+            echo "::error::Deployed Worker did not pass its /health check."
+            exit 1
+          fi
           curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
             --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
             --data-urlencode "secret_token=${WEBHOOK_SECRET}" > webhook-result.json
@@ -159,7 +128,7 @@ jobs:
             echo "::error::Telegram webhook setup failed."
             exit 1
           fi
-          echo "Telegram webhook configured."
+          echo "Telegram webhook configured successfully."
 
       - name: Save Worker URL artifact
         if: success()
@@ -167,7 +136,7 @@ jobs:
           mkdir -p telegram-worker-result
           printf '%s\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
 
-      - name: Upload Worker URL for Termux
+      - name: Upload Worker URL
         if: success()
         uses: actions/upload-artifact@v4
         with:
@@ -176,331 +145,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Show service URL
+      - name: Publish deployment summary
         if: success()
         run: |
           {
             echo "## Telegram backup relay deployed"
             echo
-            echo "Worker URL: `$WORKER_URL`"
+            echo "Worker URL: $WORKER_URL"
             echo
-            echo "Copy this URL into Qalab > Settings > Cloud backup > Server URL."
-          } >> "$GITHUB_STEP_SUMMARY"
-\n'}"
-          RESPONSE="${HTTP_RESPONSE%
-
-      - name: Deploy Worker
-        id: deploy
-        working-directory: cloudflare/telegram-relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        shell: bash
-        run: |
-          set -uo pipefail
-          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
-          set +e
-          wrangler deploy 2>&1 | tee "$LOG_FILE"
-          DEPLOY_STATUS=${PIPESTATUS[0]}
-          set -e
-          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
-            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. Full Wrangler output is shown above."
-            exit "$DEPLOY_STATUS"
-          fi
-          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
-          if [[ -z "$WORKER_URL" ]]; then
-            echo "::error::Could not detect the deployed workers.dev URL."
-            exit 1
-          fi
-          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
-          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
-
-      - name: Configure Telegram webhook and verify service
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent "$WORKER_URL/health" >/dev/null; then break; fi
-            sleep 3
-          done
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
-            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
-            --data-urlencode "secret_token=${WEBHOOK_SECRET}" > webhook-result.json
-          if ! jq -e '.ok == true' webhook-result.json >/dev/null; then
-            cat webhook-result.json
-            echo "::error::Telegram webhook setup failed."
-            exit 1
-          fi
-          echo "Telegram webhook configured."
-
-      - name: Save Worker URL artifact
-        if: success()
-        run: |
-          mkdir -p telegram-worker-result
-          printf '%s\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
-
-      - name: Upload Worker URL for Termux
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: telegram-worker-url
-          path: telegram-worker-result/worker-url.txt
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Show service URL
-        if: success()
-        run: |
-          {
-            echo "## Telegram backup relay deployed"
-            echo
-            echo "Worker URL: `$WORKER_URL`"
-            echo
-            echo "Copy this URL into Qalab > Settings > Cloud backup > Server URL."
-          } >> "$GITHUB_STEP_SUMMARY"
-\n'*}"
-          SUBDOMAIN=""
-          if [[ "$HTTP_STATUS" == "200" ]]; then
-            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r 'if .success == true then .result.subdomain else empty end')"
-          elif [[ "$HTTP_STATUS" != "404" ]]; then
-            printf '%s\n' "$RESPONSE"
-            echo "::error::Cloudflare subdomain lookup failed with HTTP $HTTP_STATUS."
-            exit 1
-          fi
-
-          if [[ -z "$SUBDOMAIN" ]]; then
-            echo "No workers.dev subdomain is registered; creating qalab-backup."
-            HTTP_RESPONSE="$(curl --silent --show-error --write-out '\n%{http_code}' -X PUT "$API_URL" \
-              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              -H "Content-Type: application/json" \
-              --data '{"subdomain":"qalab-backup"}')"
-            HTTP_STATUS="${HTTP_RESPONSE##*
-
-      - name: Deploy Worker
-        id: deploy
-        working-directory: cloudflare/telegram-relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        shell: bash
-        run: |
-          set -uo pipefail
-          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
-          set +e
-          wrangler deploy 2>&1 | tee "$LOG_FILE"
-          DEPLOY_STATUS=${PIPESTATUS[0]}
-          set -e
-          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
-            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. Full Wrangler output is shown above."
-            exit "$DEPLOY_STATUS"
-          fi
-          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
-          if [[ -z "$WORKER_URL" ]]; then
-            echo "::error::Could not detect the deployed workers.dev URL."
-            exit 1
-          fi
-          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
-          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
-
-      - name: Configure Telegram webhook and verify service
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent "$WORKER_URL/health" >/dev/null; then break; fi
-            sleep 3
-          done
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
-            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
-            --data-urlencode "secret_token=${WEBHOOK_SECRET}" > webhook-result.json
-          if ! jq -e '.ok == true' webhook-result.json >/dev/null; then
-            cat webhook-result.json
-            echo "::error::Telegram webhook setup failed."
-            exit 1
-          fi
-          echo "Telegram webhook configured."
-
-      - name: Save Worker URL artifact
-        if: success()
-        run: |
-          mkdir -p telegram-worker-result
-          printf '%s\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
-
-      - name: Upload Worker URL for Termux
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: telegram-worker-url
-          path: telegram-worker-result/worker-url.txt
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Show service URL
-        if: success()
-        run: |
-          {
-            echo "## Telegram backup relay deployed"
-            echo
-            echo "Worker URL: `$WORKER_URL`"
-            echo
-            echo "Copy this URL into Qalab > Settings > Cloud backup > Server URL."
-          } >> "$GITHUB_STEP_SUMMARY"
-\n'}"
-            RESPONSE="${HTTP_RESPONSE%
-
-      - name: Deploy Worker
-        id: deploy
-        working-directory: cloudflare/telegram-relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        shell: bash
-        run: |
-          set -uo pipefail
-          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
-          set +e
-          wrangler deploy 2>&1 | tee "$LOG_FILE"
-          DEPLOY_STATUS=${PIPESTATUS[0]}
-          set -e
-          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
-            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. Full Wrangler output is shown above."
-            exit "$DEPLOY_STATUS"
-          fi
-          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
-          if [[ -z "$WORKER_URL" ]]; then
-            echo "::error::Could not detect the deployed workers.dev URL."
-            exit 1
-          fi
-          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
-          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
-
-      - name: Configure Telegram webhook and verify service
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent "$WORKER_URL/health" >/dev/null; then break; fi
-            sleep 3
-          done
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
-            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
-            --data-urlencode "secret_token=${WEBHOOK_SECRET}" > webhook-result.json
-          if ! jq -e '.ok == true' webhook-result.json >/dev/null; then
-            cat webhook-result.json
-            echo "::error::Telegram webhook setup failed."
-            exit 1
-          fi
-          echo "Telegram webhook configured."
-
-      - name: Save Worker URL artifact
-        if: success()
-        run: |
-          mkdir -p telegram-worker-result
-          printf '%s\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
-
-      - name: Upload Worker URL for Termux
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: telegram-worker-url
-          path: telegram-worker-result/worker-url.txt
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Show service URL
-        if: success()
-        run: |
-          {
-            echo "## Telegram backup relay deployed"
-            echo
-            echo "Worker URL: `$WORKER_URL`"
-            echo
-            echo "Copy this URL into Qalab > Settings > Cloud backup > Server URL."
-          } >> "$GITHUB_STEP_SUMMARY"
-\n'*}"
-            if [[ "$HTTP_STATUS" != "200" ]] || ! printf '%s' "$RESPONSE" | jq -e '.success == true' >/dev/null; then
-              printf '%s\n' "$RESPONSE"
-              echo "::error::Cloudflare could not register the workers.dev subdomain (HTTP $HTTP_STATUS)."
-              exit 1
-            fi
-            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r '.result.subdomain')"
-          fi
-          if [[ -z "$SUBDOMAIN" ]]; then
-            echo "::error::Cloudflare returned an empty workers.dev subdomain."
-            exit 1
-          fi
-          echo "Registered workers.dev subdomain: $SUBDOMAIN.workers.dev"
-
-      - name: Deploy Worker
-        id: deploy
-        working-directory: cloudflare/telegram-relay
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        shell: bash
-        run: |
-          set -uo pipefail
-          LOG_FILE="$RUNNER_TEMP/wrangler-deploy.log"
-          set +e
-          wrangler deploy 2>&1 | tee "$LOG_FILE"
-          DEPLOY_STATUS=${PIPESTATUS[0]}
-          set -e
-          if [[ "$DEPLOY_STATUS" -ne 0 ]]; then
-            echo "::error::Wrangler deploy failed with exit code $DEPLOY_STATUS. Full Wrangler output is shown above."
-            exit "$DEPLOY_STATUS"
-          fi
-          WORKER_URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' "$LOG_FILE" | head -n 1 || true)"
-          if [[ -z "$WORKER_URL" ]]; then
-            echo "::error::Could not detect the deployed workers.dev URL."
-            exit 1
-          fi
-          echo "worker_url=$WORKER_URL" >> "$GITHUB_OUTPUT"
-          echo "WORKER_URL=$WORKER_URL" >> "$GITHUB_ENV"
-
-      - name: Configure Telegram webhook and verify service
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if curl --fail --silent "$WORKER_URL/health" >/dev/null; then break; fi
-            sleep 3
-          done
-          curl --fail --silent --show-error -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
-            --data-urlencode "url=${WORKER_URL}/telegram/webhook" \
-            --data-urlencode "secret_token=${WEBHOOK_SECRET}" > webhook-result.json
-          if ! jq -e '.ok == true' webhook-result.json >/dev/null; then
-            cat webhook-result.json
-            echo "::error::Telegram webhook setup failed."
-            exit 1
-          fi
-          echo "Telegram webhook configured."
-
-      - name: Save Worker URL artifact
-        if: success()
-        run: |
-          mkdir -p telegram-worker-result
-          printf '%s\n' "$WORKER_URL" > telegram-worker-result/worker-url.txt
-
-      - name: Upload Worker URL for Termux
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: telegram-worker-url
-          path: telegram-worker-result/worker-url.txt
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Show service URL
-        if: success()
-        run: |
-          {
-            echo "## Telegram backup relay deployed"
-            echo
-            echo "Worker URL: `$WORKER_URL`"
-            echo
-            echo "Copy this URL into Qalab > Settings > Cloud backup > Server URL."
+            echo "Telegram webhook: configured"
+            echo "Health check: passed"
           } >> "$GITHUB_STEP_SUMMARY"
