@@ -207,7 +207,8 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Card(
                                 modifier = Modifier.weight(1f).clickable { selectedHomePanel = "customers" },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -221,7 +222,8 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             }
                             Card(
                                 modifier = Modifier.weight(1f).clickable { selectedHomePanel = "loaders" },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +237,8 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             }
                             Card(
                                 modifier = Modifier.weight(1f).clickable { selectedHomePanel = "expenses" },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1088,7 +1091,7 @@ fun RecordsScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
         Spacer(Modifier.height(8.dp))
         if (prefs.navStyle == "pill") {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                Surface(shape = CircleShape, color = cs.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 8.dp) {
+                Surface(shape = CircleShape, color = cs.surfaceContainerHigh, tonalElevation = 6.dp, shadowElevation = 0.dp) {
                     Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         titles.forEachIndexed { i, t ->
                             val on = i == seg
@@ -2537,7 +2540,8 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(
                     modifier = Modifier.weight(1f).clickable { showAddFuel = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2551,7 +2555,8 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
                 }
                 Card(
                     modifier = Modifier.weight(1f).clickable { showAddOther = true },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
