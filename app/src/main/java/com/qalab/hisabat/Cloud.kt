@@ -236,6 +236,18 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                     p.setStatus(m)
                 }
             }
+            if (p.telegramLinked && p.telegramWorkerUrl.isNotBlank()) {
+                val telegramToken = SecureBackup.cachedTelegramAuthToken(app, p.ownerEmail)
+                if (telegramToken == null) {
+                    p.setTelegramStatus("⚠ أعد ربط تيليجرام من الإعدادات")
+                } else {
+                    val result = withContext(Dispatchers.IO) {
+                        val payload = CloudBackup.encryptedPayload(app, repo)
+                        TelegramBackup.upload(p.telegramWorkerUrl, p.ownerEmail, telegramToken, payload)
+                    }
+                    p.setTelegramStatus(result)
+                }
+            }
         } catch (e: Exception) {
             // غالباً انقطاع إنترنت أثناء الرفع: WorkManager سيعيد المحاولة تلقائياً
             p.setStatus("⚠ فشل النسخ السحابي: " + (e.message ?: "تحقق من الاتصال"))
