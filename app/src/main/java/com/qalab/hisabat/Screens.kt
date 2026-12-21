@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -2002,6 +2003,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                         onValueChange = { telegramPassword = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("كلمة مرور النسخ لتأمين ربط Telegram") },
+                        visualTransformation = PasswordVisualTransformation(),
                         singleLine = true
                     )
                     Button(
@@ -2092,6 +2094,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     onValueChange = { telegramPassword = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("كلمة مرور النسخ للاستعادة على جهاز جديد") },
+                    visualTransformation = PasswordVisualTransformation(),
                     singleLine = true
                 )
                 OutlinedButton(
