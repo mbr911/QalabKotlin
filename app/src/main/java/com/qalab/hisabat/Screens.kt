@@ -2736,7 +2736,9 @@ fun UpdatePrompt() {
             }
             if (info?.state == WorkInfo.State.SUCCEEDED) {
                 val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH).orEmpty()
-                if (path.isNotBlank() && path != permissionRequestedForPath) {
+                val attemptedPath = ctx.getSharedPreferences("qalab_update_install", android.content.Context.MODE_PRIVATE)
+                    .getString("attempted_path", null)
+                if (path.isNotBlank() && path != permissionRequestedForPath && path != attemptedPath) {
                     if (AppUpdater.canInstallPackages(ctx)) {
                         permissionRequestedForPath = path
                         ctx.getSharedPreferences("qalab_update_install", android.content.Context.MODE_PRIVATE)
