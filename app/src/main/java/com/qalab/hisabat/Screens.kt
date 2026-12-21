@@ -2115,7 +2115,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                     TelegramBackup.download(prefs.telegramWorkerUrl, email, token)
                                 }
                                 val compressed = withContext(Dispatchers.Default) {
-                                    if (SecureBackup.hasCachedKey(ctx)) SecureBackup.decrypt(ctx, encrypted)
+                                    if (SecureBackup.canDecryptWithCachedKey(ctx, encrypted)) SecureBackup.decrypt(ctx, encrypted)
                                     else SecureBackup.decrypt(ctx, encrypted, telegramPassword)
                                 }
                                 val parsed = withContext(Dispatchers.IO) {
