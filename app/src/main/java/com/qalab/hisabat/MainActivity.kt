@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
         AppFont.load(applicationContext, prefs.useCustomFont)
         AutoBackup.schedule(applicationContext, prefs, afterRun = false, replace = false)
         setContent {
-            QalabTheme(prefs.theme) {
+            QalabTheme(prefs.theme, prefs.accent) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
