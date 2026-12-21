@@ -450,12 +450,8 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                             Text("لا يوجد مصاريف تشغيل مسجلة", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
-                        LazyColumn(
-                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            items(d.diesel.sortedByDescending { it.ts }, key = { it.id }) { x ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            d.diesel.sortedByDescending { it.ts }.forEach { x ->
                                 Panel {
                                     Row(
                                         Modifier.fillMaxWidth(),
@@ -579,12 +575,8 @@ fun ToCollectDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             Text("لا يوجد مستحقات على الزبائن", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
-                        LazyColumn(
-                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            items(toCollect, key = { it.first.id }) { (c, rem, _) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            toCollect.forEach { (c, rem, _) ->
                                 Panel(modifier = Modifier.clickable { stmtForCustomer = c.id }) {
                                     Row(
                                         Modifier.fillMaxWidth(),
@@ -655,12 +647,8 @@ fun ToPayDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                             Text("لا يوجد مستحقات للوادر", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
-                        LazyColumn(
-                            Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            items(toPay, key = { it.first.id }) { (ldr, rem, _) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            toPay.forEach { (ldr, rem, _) ->
                                 Panel(modifier = Modifier.clickable { stmtForLoader = ldr.id }) {
                                     Row(
                                         Modifier.fillMaxWidth(),
