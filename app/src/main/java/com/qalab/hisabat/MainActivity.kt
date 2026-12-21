@@ -10,7 +10,6 @@ import android.os.CancellationSignal
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
 import androidx.annotation.RequiresPermission
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -100,19 +99,16 @@ class MainActivity : ComponentActivity() {
                     LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        App(repo, prefs, this@MainActivity)
+                        Box(Modifier.fillMaxSize()) {
+                            App(repo, prefs, this@MainActivity)
+                            UpdatePrompt()
+                        }
                     }
                 }
             }
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        lifecycleScope.launch {
-            AppUpdater.checkAndCache(applicationContext)
-        }
-    }
 
     override fun onResume() {
         super.onResume()
