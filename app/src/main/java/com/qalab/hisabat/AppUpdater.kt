@@ -80,11 +80,12 @@ object AppUpdater {
 
     private const val CACHE_PREFS = "qalab_update_cache"
     private const val CACHE_UPDATE = "latest_update"
+    const val CACHE_CHECKED_AT = "checked_at"
 
     fun cacheUpdate(context: Context, latest: AppUpdate?) {
         val prefs = context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
         if (latest == null) {
-            prefs.edit().remove(CACHE_UPDATE).apply()
+            prefs.edit().remove(CACHE_UPDATE).putLong(CACHE_CHECKED_AT, System.currentTimeMillis()).apply()
         } else {
             val json = JSONObject().apply {
                 put("version", latest.version)
@@ -93,7 +94,10 @@ object AppUpdater {
                 put("fileName", latest.fileName)
                 put("sha256", latest.sha256)
             }
-            prefs.edit().putString(CACHE_UPDATE, json.toString()).apply()
+            prefs.edit()
+                .putString(CACHE_UPDATE, json.toString())
+                .putLong(CACHE_CHECKED_AT, System.currentTimeMillis())
+                .apply()
         }
     }
 
