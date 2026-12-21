@@ -1852,6 +1852,30 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     label = "ألوان خلفية الجوال (نمط Material)",
                     checked = prefs.theme == "material"
                 ) { prefs.updateMaterialColors(it) }
+                Text("سمة اللون", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                val accentOptions = listOf(
+                    "teal" to Color(0xFF006D78),
+                    "blue" to Color(0xFF3566A8),
+                    "sage" to Color(0xFF527C70),
+                    "slate" to Color(0xFF64748B),
+                    "lavender" to Color(0xFF786B9A)
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    accentOptions.forEach { (key, color) ->
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape).background(color)
+                                .border(2.dp, if (prefs.accent == key) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                                .clickable { prefs.updateAccent(key) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (prefs.accent == key) Text("✓", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 if (Build.VERSION.SDK_INT < 31) {
                     Text("نمط Material الديناميكي يحتاج أندرويد 12 أو أحدث، وفي الأقدم بيستخدم ألوان التطبيق العادية.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -1950,8 +1974,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
         item {
             SettingsSection("النسخ السحابي التلقائي", "backup", expandedSection, onToggle = { expandedSection = if (expandedSection == "backup") "" else "backup" }) {
                 SwitchRow("نسخ تلقائي يومياً 9:00 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
-                Text(
-                    "سيُربط النسخ بحساب قوقل الخاص ببريدك: ${englishDigits(prefs.ownerEmail)}",
+                TextLatin(
+                    "سيُربط النسخ بحساب قوقل الخاص ببريدك: ${prefs.ownerEmail}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2257,8 +2281,8 @@ fun AccountHeader(prefs: Prefs, canBio: Boolean, onEdit: () -> Unit, onLogout: (
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
-                Text(
-                    englishDigits(prefs.ownerEmail),
+                TextLatin(
+                    prefs.ownerEmail,
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                     maxLines = 1
