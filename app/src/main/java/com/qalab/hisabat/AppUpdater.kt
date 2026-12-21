@@ -81,25 +81,53 @@ object AppUpdater {
     private const val CACHE_PREFS = "qalab_update_cache"
     private const val CACHE_UPDATE = "latest_update"
 
+    fun cacheUpdate(context: Context, latest: AppUpdate?) {
+        val prefs = context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+        if (latest == null) {
+            prefs.edit().remove(CACHE_UPDATE).apply()
+        } else {
+            val json = JSONObject().apply {
+                put("version", latest.version)
+                put("notes", latest.notes)
+                put("apkUrl", latest.apkUrl)
+                put("fileName", latest.fileName)
+                put("sha256", latest.sha256)
+            }
+            prefs.edit().putString(CACHE_UPDATE, json.toString()).apply()
+        }
+    }
+
     suspend fun checkAndCache(context: Context) {
         try {
-            val latest = check(context)
-            val prefs = context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
-            if (latest == null) {
-                prefs.edit().remove(CACHE_UPDATE).apply()
-            } else {
-                val json = JSONObject().apply {
-                    put("version", latest.version)
-                    put("notes", latest.notes)
-                    put("apkUrl", latest.apkUrl)
-                    put("fileName", latest.fileName)
-                    put("sha256", latest.sha256)
-                }
-                prefs.edit().putString(CACHE_UPDATE, json.toString()).apply()
-            }
+            cacheUpdate(context, check(context))
         } catch (_: Exception) {
             // Keep the last successful result when the network is unavailable.
         }
+    }
+
+    private const val DEFER_PREFS = "qalab_update_defer"
+    private const val DEFERRED_VERSION = "version"
+    private const val DEFERRED_UNTIL = "until"
+    private const val DEFER_DURATION_MS = 24L * 60L * 60L * 1000L
+
+    fun isDeferred(context: Context, version: String): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(DEFER_PREFS, Context.MODE_PRIVATE)
+        val deferredVersion = prefs.getString(DEFERRED_VERSION, null)
+        val until = prefs.getLong(DEFERRED_UNTIL, 0L)
+        return deferredVersion == version && System.currentTimeMillis() < until
+    }
+
+    fun deferUpdate(context: Context, version: String) {
+        context.applicationContext.getSharedPreferences(DEFER_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(DEFERRED_VERSION, version)
+            .putLong(DEFERRED_UNTIL, System.currentTimeMillis() + DEFER_DURATION_MS)
+            .apply()
+    }
+
+    fun clearDeferred(context: Context) {
+        context.applicationContext.getSharedPreferences(DEFER_PREFS, Context.MODE_PRIVATE)
+            .edit().clear().apply()
     }
 
     fun cachedUpdate(context: Context): AppUpdate? {
