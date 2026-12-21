@@ -96,19 +96,38 @@ private val BrandShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
-/** mode: system | light | dark | material */
+/** Appearance mode, Material dynamic colors, and AMOLED darkness are independent settings. */
 @Composable
-fun QalabTheme(mode: String, accent: String = "teal", content: @Composable () -> Unit) {
+fun QalabTheme(
+    mode: String,
+    materialEnabled: Boolean = false,
+    amoledDark: Boolean = false,
+    accent: String = "teal",
+    content: @Composable () -> Unit
+) {
     val sys = isSystemInDarkTheme()
     val dark = when (mode) { "dark" -> true; "light" -> false; else -> sys }
     val ctx = LocalContext.current
     val baseScheme = when {
-        mode == "material" && Build.VERSION.SDK_INT >= 31 ->
+        materialEnabled && Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         dark -> BrandDark
         else -> BrandLight
     }
-    val scheme = applyAccent(baseScheme, accent, dark)
+    val accentedScheme = applyAccent(baseScheme, accent, dark)
+    val scheme = if (dark && amoledDark) {
+        accentedScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceVariant = Color(0xFF080808),
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color.Black,
+            surfaceContainer = Color.Black,
+            surfaceContainerHigh = Color(0xFF080808),
+            surfaceContainerHighest = Color(0xFF101010),
+            inverseSurface = Color(0xFFE6E6E6)
+        )
+    } else accentedScheme
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
