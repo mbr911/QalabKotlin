@@ -94,7 +94,13 @@ class Prefs(ctx: Context) {
         sp.edit().putBoolean("autoBackup", v).apply()
     }
     fun updateTelegramWorkerUrl(v: String) {
-        telegramWorkerUrl = v.trim().trimEnd('/')
+        val next = v.trim().trimEnd('/')
+        if (next != telegramWorkerUrl) {
+            telegramLinked = false
+            telegramStatus = ""
+            sp.edit().putBoolean("telegramLinked", false).remove("telegramStatus").apply()
+        }
+        telegramWorkerUrl = next
         sp.edit().putString("telegramWorkerUrl", telegramWorkerUrl).apply()
     }
     fun updateTelegramLinked(v: Boolean) {
