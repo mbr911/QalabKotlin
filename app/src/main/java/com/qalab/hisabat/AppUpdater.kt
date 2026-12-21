@@ -172,20 +172,31 @@ object AppUpdater {
         } catch (_: Exception) {
             return@withContext false
         }
-        if (compareVersions(installedVersion, targetVersion) < 0) return@withContext false
+        val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH).orEmpty()
+        val installPrefs = context.getSharedPreferences("qalab_update_install", Context.MODE_PRIVATE)
+        val attemptedPath = installPrefs.getString("attempted_path", null)
 
-        val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH)
-        if (!path.isNullOrBlank()) {
-            val apk = File(path)
-            apk.delete()
-            File(path + ".part").delete()
+        if (compareVersions(installedVersion, targetVersion) >= 0) {
+            if (path.isNotBlank()) {
+                File(path).delete()
+                File(path + ".part").delete()
+            }
+            cacheUpdate(context, null)
+            clearDeferred(context)
+            installPrefs.edit().remove("attempted_path").apply()
+            manager.pruneWork().result.get()
+            return@withContext true
         }
-        cacheUpdate(context, null)
-        clearDeferred(context)
-        context.getSharedPreferences("qalab_update_install", Context.MODE_PRIVATE)
-            .edit().remove("attempted_path").apply()
-        manager.pruneWork().result.get()
-        true
+
+        // A completed installer launch that returned without updating means the user cancelled it.
+        // Remove the stale APK/work record so the installer cannot reopen on every app launch.
+        if (path.isNotBlank() && attemptedPath == path) {
+            File(path).delete()
+            File(path + ".part").delete()
+            installPrefs.edit().remove("attempted_path").apply()
+            manager.pruneWork().result.get()
+        }
+        false
     }
 
     fun download(context: Context, update: AppUpdate) {
