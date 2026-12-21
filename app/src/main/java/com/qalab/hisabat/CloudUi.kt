@@ -218,4 +218,71 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             dismissButton = { TextButton(onClick = { pending = null }) { Text("عدم الاستعادة") } }
         )
     }
+
+    if (passwordMode == "setup") {
+        AlertDialog(
+            onDismissRequest = { passwordMode = ""; backupPassword = ""; backupPasswordConfirm = "" },
+            title = { Text("حماية النسخ الاحتياطي") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text("حدد كلمة مرور مستقلة. حتحتاجها عند استعادة النسخة على جهاز جديد، وما حنطلبها في النسخ اليومية على الجهاز الحالي.")
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, singleLine = true)
+                    OutlinedTextField(value = backupPasswordConfirm, onValueChange = { backupPasswordConfirm = it }, label = { Text("تأكيد كلمة المرور") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        require(backupPassword == backupPasswordConfirm) { "كلمتا المرور غير متطابقتين" }
+                        SecureBackup.setPassword(ctx, backupPassword)
+                        prefs.setStatus("✓ تم تفعيل تشفير النسخ الاحتياطي")
+                        passwordMode = ""
+                        backupPassword = ""
+                        backupPasswordConfirm = ""
+                        toast(ctx, "تم تفعيل حماية النسخ")
+                    } catch (e: Exception) {
+                        toast(ctx, e.message ?: "تعذر إعداد كلمة المرور")
+                    }
+                }) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { passwordMode = "" }) { Text("إلغاء") } }
+        )
+    }
+
+    if (passwordMode == "restore" && encryptedRestore != null) {
+        AlertDialog(
+            onDismissRequest = { passwordMode = ""; encryptedRestore = null; backupPassword = "" },
+            title = { Text("كلمة مرور النسخة") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    Text("أدخل كلمة المرور التي استخدمتها عند تفعيل النسخ الاحتياطي. لو نسيتها، ما حنقدر نفك تشفير النسخة.")
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val bytes = encryptedRestore
+                    if (bytes != null) scope.launch {
+                        actions.busy = true
+                        try {
+                            val parsed = withContext(Dispatchers.IO) {
+                                val compressed = SecureBackup.decrypt(ctx, bytes, backupPassword)
+                                repo.parseBackup(CloudBackup.gunzip(compressed))
+                            }
+                            if (parsed == null) toast(ctx, "النسخة السحابية غير صالحة") else pending = parsed
+                            encryptedRestore = null
+                            passwordMode = ""
+                            backupPassword = ""
+                        } catch (_: Exception) {
+                            toast(ctx, "كلمة المرور غير صحيحة أو النسخة تالفة")
+                        } finally {
+                            actions.busy = false
+                        }
+                    }
+                }) { Text("فك التشفير") }
+            },
+            dismissButton = { TextButton(onClick = { passwordMode = ""; encryptedRestore = null; backupPassword = "" }) { Text("إلغاء") } }
+        )
+    }
+
 }
