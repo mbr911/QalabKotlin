@@ -205,8 +205,11 @@ class Prefs(ctx: Context) {
             cloudEmail = ""
             restoreDone = false
             restoreAsked = false
+            telegramLinked = false
+            telegramStatus = ""
             e.putBoolean("autoBackup", false).remove("cloudEmail")
                 .putBoolean("restoreDone", false).putBoolean("restoreAsked", false)
+                .putBoolean("telegramLinked", false).remove("telegramStatus")
         }
         e.apply()
     }
