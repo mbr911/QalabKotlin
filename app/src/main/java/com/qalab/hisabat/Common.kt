@@ -84,13 +84,10 @@ fun AppDialog(
 
 // ---------------- عناصر مشتركة ----------------
 @Composable
-private fun isDarkBg() = MaterialTheme.colorScheme.background.luminance() < 0.5f
+fun goodColor() = MaterialTheme.colorScheme.tertiary
 
 @Composable
-fun goodColor() = if (isDarkBg()) Color(0xFF4ADE80) else Color(0xFF15803D)
-
-@Composable
-fun badColor() = if (isDarkBg()) Color(0xFFF87171) else Color(0xFFB91C1C)
+fun badColor() = MaterialTheme.colorScheme.error
 
 fun dayOfWeekName(dateStr: String): String {
     return try {
