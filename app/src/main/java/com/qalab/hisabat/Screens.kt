@@ -2014,12 +2014,14 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                 try {
                                     val email = prefs.ownerEmail
                                     val token = withContext(Dispatchers.Default) {
-                                        SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
-                                        SecureBackup.deriveTelegramAuthToken(email, telegramPassword)
+                                        SecureBackup.deriveTelegramAuthToken(email, telegramPassword).also {
+                                            SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
+                                        }
                                     }
                                     val link = withContext(Dispatchers.IO) {
                                         TelegramBackup.requestLink(prefs.telegramWorkerUrl, email, token)
                                     }
+                                    telegramPassword = ""
                                     prefs.setTelegramStatus("افتح رابط Telegram واضغط Start، وبعدها ارجع واضغط تحقق من الربط.")
                                     ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                                 } catch (e: Exception) {
