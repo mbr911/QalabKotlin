@@ -107,7 +107,7 @@ class Prefs(ctx: Context) {
         telegramLinked = v
         sp.edit().putBoolean("telegramLinked", v).apply()
     }
-    fun setTelegramStatus(v: String) {
+    fun updateTelegramStatus(v: String) {
         telegramStatus = v
         sp.edit().putString("telegramStatus", v).apply()
     }
