@@ -1956,6 +1956,14 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
 
         item {
             SettingsSection("النسخ السحابي التلقائي", "backup", expandedSection, onToggle = { expandedSection = if (expandedSection == "backup") "" else "backup" }) {
+                if (!SecureBackup.isConfigured(ctx)) {
+                    TextButton(onClick = { cloud.configureBackup() }, enabled = !cloud.busy) {
+                        Text("إعداد كلمة مرور النسخ الاحتياطي")
+                    }
+                    Text("كلمة المرور مطلوبة مرة واحدة. احتفظ بيها، لأنها الوسيلة الوحيدة لفك النسخة على جهاز جديد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text("✓ النسخ الاحتياطي مشفّر بكلمة مرورك", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
                 SwitchRow("نسخ تلقائي يومياً 9:00 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
                 TextLatin(
                     "سيُربط النسخ بحساب قوقل الخاص ببريدك: ${prefs.ownerEmail}",
