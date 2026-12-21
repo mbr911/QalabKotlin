@@ -51,6 +51,43 @@ private val BrandDark = darkColorScheme(
     outline = Color(0xFF30363D), outlineVariant = Color(0xFF484F58), error = Color(0xFFF87171)
 )
 
+private data class AccentPalette(
+    val lightPrimary: Color,
+    val lightContainer: Color,
+    val lightOnContainer: Color,
+    val darkPrimary: Color,
+    val darkContainer: Color,
+    val darkOnContainer: Color
+)
+
+private val AccentPalettes = mapOf(
+    "teal" to AccentPalette(Color(0xFF006D78), Color(0xFFCDEBF0), Color(0xFF004D56), Color(0xFF80D5DF), Color(0xFF164B53), Color(0xFFD5F5F8)),
+    "blue" to AccentPalette(Color(0xFF3566A8), Color(0xFFD9E7FA), Color(0xFF1D416F), Color(0xFF9CC4FA), Color(0xFF23436D), Color(0xFFE0EDFF)),
+    "sage" to AccentPalette(Color(0xFF527C70), Color(0xFFDCECE5), Color(0xFF294D42), Color(0xFFA3D2BE), Color(0xFF294E42), Color(0xFFE0F4EA)),
+    "slate" to AccentPalette(Color(0xFF64748B), Color(0xFFE1E8F0), Color(0xFF344256), Color(0xFFB2C2D8), Color(0xFF35465D), Color(0xFFE7EEF8)),
+    "lavender" to AccentPalette(Color(0xFF786B9A), Color(0xFFE9E2F5), Color(0xFF493D68), Color(0xFFC7B6ED), Color(0xFF4A3E68), Color(0xFFF0E9FF))
+)
+
+private fun applyAccent(scheme: androidx.compose.material3.ColorScheme, accent: String, dark: Boolean) : androidx.compose.material3.ColorScheme {
+    val p = AccentPalettes[accent] ?: AccentPalettes.getValue("teal")
+    val primary = if (dark) p.darkPrimary else p.lightPrimary
+    val container = if (dark) p.darkContainer else p.lightContainer
+    val onContainer = if (dark) p.darkOnContainer else p.lightOnContainer
+    val onPrimary = if (dark) Color(0xFF17212B) else Color.White
+    return scheme.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = container,
+        onPrimaryContainer = onContainer,
+        secondary = primary,
+        onSecondary = onPrimary,
+        secondaryContainer = container,
+        onSecondaryContainer = onContainer,
+        tertiary = primary,
+        onTertiary = onPrimary
+    )
+}
+
 private val BrandShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(16.dp),
@@ -59,18 +96,19 @@ private val BrandShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
-/** mode: system | light | dark | material ألوان خلفية الجوال */
+/** mode: system | light | dark | material */
 @Composable
-fun QalabTheme(mode: String, content: @Composable () -> Unit) {
+fun QalabTheme(mode: String, accent: String = "teal", content: @Composable () -> Unit) {
     val sys = isSystemInDarkTheme()
     val dark = when (mode) { "dark" -> true; "light" -> false; else -> sys }
     val ctx = LocalContext.current
-    val scheme = when {
+    val baseScheme = when {
         mode == "material" && Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         dark -> BrandDark
         else -> BrandLight
     }
+    val scheme = applyAccent(baseScheme, accent, dark)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -83,11 +121,8 @@ fun QalabTheme(mode: String, content: @Composable () -> Unit) {
         }
     }
     val typo = remember(AppFont.rev) { AppFont.family?.let { androidx.compose.material3.Typography().withFont(it) } ?: androidx.compose.material3.Typography() }
-    
-    val rippleIndication = ripple(
-        color = scheme.primary
-    )
-    
+
+    val rippleIndication = ripple(color = scheme.primary)
     CompositionLocalProvider(LocalIndication provides rippleIndication) {
         MaterialTheme(colorScheme = scheme, typography = typo, shapes = BrandShapes, content = content)
     }
