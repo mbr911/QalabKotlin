@@ -150,7 +150,10 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
 
     SideEffect {
         actions.setAuto = { on ->
-            if (on) {
+            if (on && !SecureBackup.isConfigured(ctx)) {
+                passwordMode = "setup"
+                prefs.setStatus("اضبط كلمة مرور النسخ أولاً، وبعدها فعّل النسخ التلقائي")
+            } else if (on) {
                 startAuth("auto")
             } else {
                 prefs.updateAutoBackup(false)
@@ -225,7 +228,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             title = { Text("حماية النسخ الاحتياطي") },
             text = {
                 androidx.compose.foundation.layout.Column {
-                    Text("حدد كلمة مرور مستقلة. حتحتاجها عند استعادة النسخة على جهاز جديد، وما حنطلبها في النسخ اليومية على الجهاز الحالي.")
+                    Text("حدد كلمة مرور مستقلة من 10 أحرف أو أكثر. حتحتاجها عند استعادة النسخة على جهاز جديد، وما حنطلبها في النسخ اليومية على الجهاز الحالي.")
                     OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, singleLine = true)
                     OutlinedTextField(value = backupPasswordConfirm, onValueChange = { backupPasswordConfirm = it }, label = { Text("تأكيد كلمة المرور") }, singleLine = true)
                 }
