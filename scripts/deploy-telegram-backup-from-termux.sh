@@ -14,23 +14,27 @@ for cmd in gh jq; do
 done
 gh auth status >/dev/null 2>&1 || { echo "Run: gh auth login"; exit 1; }
 
-echo "You will enter two secrets locally. They will be sent directly to GitHub Secrets."
-echo "Do NOT paste either secret into this chat or into a project file."
-echo
-read -r -p "Cloudflare API Token (input hidden): " -s CLOUDFLARE_API_TOKEN
-echo
-read -r -p "Telegram Bot Token from @BotFather (input hidden): " -s TELEGRAM_BOT_TOKEN
-echo
-if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$TELEGRAM_BOT_TOKEN" ]]; then
-  echo "Both values are required. Nothing was uploaded."
+EXISTING_SECRETS="$(gh secret list --repo "$REPO" --json name --jq '.[].name')"
+if grep -qx 'CLOUDFLARE_API_TOKEN' <<< "$EXISTING_SECRETS" && grep -qx 'TELEGRAM_BOT_TOKEN' <<< "$EXISTING_SECRETS"; then
+  echo "Both required GitHub secrets are already saved. Reusing them."
+else
+  echo "You will enter the two secrets locally. They will be sent directly to GitHub Secrets."
+  echo "Do NOT paste either secret into this chat or into a project file."
+  echo
+  read -r -p "Cloudflare API Token (input hidden): " -s CLOUDFLARE_API_TOKEN
+  echo
+  read -r -p "Telegram Bot Token from @BotFather (input hidden): " -s TELEGRAM_BOT_TOKEN
+  echo
+  if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$TELEGRAM_BOT_TOKEN" ]]; then
+    echo "Both values are required. Nothing was uploaded."
+    unset CLOUDFLARE_API_TOKEN TELEGRAM_BOT_TOKEN
+    exit 1
+  fi
+  printf '%s' "$CLOUDFLARE_API_TOKEN" | gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO"
+  printf '%s' "$TELEGRAM_BOT_TOKEN" | gh secret set TELEGRAM_BOT_TOKEN --repo "$REPO"
   unset CLOUDFLARE_API_TOKEN TELEGRAM_BOT_TOKEN
-  exit 1
+  echo "GitHub secrets saved securely."
 fi
-
-printf '%s' "$CLOUDFLARE_API_TOKEN" | gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO"
-printf '%s' "$TELEGRAM_BOT_TOKEN" | gh secret set TELEGRAM_BOT_TOKEN --repo "$REPO"
-unset CLOUDFLARE_API_TOKEN TELEGRAM_BOT_TOKEN
-echo "GitHub secrets saved securely."
 
 BEFORE="$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --branch "$BRANCH" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
 echo "Starting Telegram relay deployment..."
