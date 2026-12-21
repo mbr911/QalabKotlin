@@ -81,14 +81,16 @@ object SecureBackup {
             .apply()
     }
 
-    private fun cachedKey(ctx: Context): ByteArray? = try {
-        val p = prefs(ctx)
-        val iv = p.getString("wrap_iv", null) ?: return null
-        val wrapped = p.getString("wrapped_key", null) ?: return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, unb64(iv)))
-        cipher.doFinal(unb64(wrapped))
-    } catch (_: Exception) { null }
+    private fun cachedKey(ctx: Context): ByteArray? {
+        return try {
+            val p = prefs(ctx)
+            val iv = p.getString("wrap_iv", null) ?: return null
+            val wrapped = p.getString("wrapped_key", null) ?: return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, unb64(iv)))
+            cipher.doFinal(unb64(wrapped))
+        } catch (_: Exception) { null }
+    }
 
     fun encrypt(ctx: Context, compressedBytes: ByteArray): ByteArray {
         val p = prefs(ctx)
