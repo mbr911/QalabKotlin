@@ -104,3 +104,18 @@ fun Text(
         fontWeight = fontWeight, textAlign = textAlign, maxLines = maxLines, style = style
     )
 }
+
+
+/** Renders text without converting Western digits, for email addresses and identifiers. */
+@Composable
+fun TextLatin(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    style: TextStyle = LocalTextStyle.current,
+    maxLines: Int = Int.MAX_VALUE
+) {
+    androidx.compose.material3.Text(
+        text = lat(text), modifier = modifier, color = color, style = style, maxLines = maxLines
+    )
+}
