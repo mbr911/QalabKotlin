@@ -114,6 +114,16 @@ object SecureBackup {
         JSONObject(bytes.toString(Charsets.UTF_8)).optString("format") == FORMAT
     } catch (_: Exception) { false }
 
+    fun canDecryptWithCachedKey(ctx: Context, envelopeBytes: ByteArray): Boolean = try {
+        val envelope = JSONObject(envelopeBytes.toString(Charsets.UTF_8))
+        if (envelope.optString("format") != FORMAT) false
+        else {
+            val backupSalt = unb64(envelope.getString("salt"))
+            val localSalt = unb64(prefs(ctx).getString("salt", null) ?: "")
+            backupSalt.contentEquals(localSalt) && cachedKey(ctx) != null
+        }
+    } catch (_: Exception) { false }
+
     fun decrypt(ctx: Context, envelopeBytes: ByteArray, password: String? = null): ByteArray {
         val envelope = JSONObject(envelopeBytes.toString(Charsets.UTF_8))
         require(envelope.optString("format") == FORMAT) { "صيغة النسخة المشفّرة غير معروفة" }
