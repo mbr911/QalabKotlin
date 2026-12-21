@@ -2022,10 +2022,10 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                         TelegramBackup.requestLink(prefs.telegramWorkerUrl, email, token)
                                     }
                                     telegramPassword = ""
-                                    prefs.setTelegramStatus("افتح رابط Telegram واضغط Start، وبعدها ارجع واضغط تحقق من الربط.")
+                                    prefs.updateTelegramStatus("افتح رابط Telegram واضغط Start، وبعدها ارجع واضغط تحقق من الربط.")
                                     ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                                 } catch (e: Exception) {
-                                    prefs.setTelegramStatus("⚠ " + (e.message ?: "تعذر إنشاء رابط الربط"))
+                                    prefs.updateTelegramStatus("⚠ " + (e.message ?: "تعذر إنشاء رابط الربط"))
                                 } finally {
                                     telegramBusy = false
                                 }
@@ -2054,10 +2054,10 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                         TelegramBackup.isLinked(prefs.telegramWorkerUrl, email, token)
                                     }
                                     prefs.updateTelegramLinked(linked)
-                                    prefs.setTelegramStatus(if (linked) "✓ الربط شغال" else "لسه ما اكتمل الربط. افتح البوت واضغط Start.")
+                                    prefs.updateTelegramStatus(if (linked) "✓ الربط شغال" else "لسه ما اكتمل الربط. افتح البوت واضغط Start.")
                                 } catch (e: Exception) {
                                     prefs.updateTelegramLinked(false)
-                                    prefs.setTelegramStatus("⚠ " + (e.message ?: "فشل التحقق"))
+                                    prefs.updateTelegramStatus("⚠ " + (e.message ?: "فشل التحقق"))
                                 } finally {
                                     telegramBusy = false
                                 }
@@ -2086,9 +2086,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                             }
                                         }
                                     }
-                                    prefs.setTelegramStatus(status)
+                                    prefs.updateTelegramStatus(status)
                                 } catch (e: Exception) {
-                                    prefs.setTelegramStatus("⚠ " + (e.message ?: "فشل النسخ"))
+                                    prefs.updateTelegramStatus("⚠ " + (e.message ?: "فشل النسخ"))
                                 } finally {
                                     telegramBusy = false
                                 }
@@ -2131,9 +2131,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                 }
                                 if (parsed == null) throw IllegalStateException("النسخة غير صالحة")
                                 pending = parsed
-                                prefs.setTelegramStatus("تم تنزيل النسخة؛ راجع تفاصيلها وأكد الاستعادة.")
+                                prefs.updateTelegramStatus("تم تنزيل النسخة؛ راجع تفاصيلها وأكد الاستعادة.")
                             } catch (e: Exception) {
-                                prefs.setTelegramStatus("⚠ " + (e.message ?: "تعذر استعادة نسخة Telegram"))
+                                prefs.updateTelegramStatus("⚠ " + (e.message ?: "تعذر استعادة نسخة Telegram"))
                             } finally {
                                 telegramBusy = false
                             }
