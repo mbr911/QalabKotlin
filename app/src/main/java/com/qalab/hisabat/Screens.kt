@@ -2074,10 +2074,17 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                 try {
                                     val token = SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail)
                                         ?: throw IllegalStateException("أدخل كلمة مرور النسخ أولاً")
-                                    val payload = withContext(Dispatchers.IO) { CloudBackup.encryptedPayload(ctx, repo) }
-                                    if (payload.size > 20 * 1024 * 1024) throw IllegalStateException("حجم النسخة أكبر من 20 MB؛ ما حتكون قابلة للاستعادة عبر Telegram")
                                     val status = withContext(Dispatchers.IO) {
-                                        TelegramBackup.upload(prefs.telegramWorkerUrl, prefs.ownerEmail, token, payload)
+                                        if (repo.data.isEmpty() && TelegramBackup.hasBackup(prefs.telegramWorkerUrl, prefs.ownerEmail, token)) {
+                                            "⚠ تخطّينا النسخ: بيانات الجهاز فاضية وفي نسخة Telegram سابقة"
+                                        } else {
+                                            val payload = CloudBackup.encryptedPayload(ctx, repo)
+                                            if (payload.size > 20 * 1024 * 1024) {
+                                                "⚠ حجم النسخة أكبر من 20 MB؛ ما حنرفع نسخة غير قابلة للاستعادة"
+                                            } else {
+                                                TelegramBackup.upload(prefs.telegramWorkerUrl, prefs.ownerEmail, token, payload)
+                                            }
+                                        }
                                     }
                                     prefs.setTelegramStatus(status)
                                 } catch (e: Exception) {
