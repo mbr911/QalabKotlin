@@ -13,7 +13,7 @@ type UserRecord = {
   messageId?: number;
 };
 
-const MAX_RESTORABLE_BYTES = 20 * 1024 * 1024;
+const MAX_RESTORABLE_BYTES = 20_000_000;
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
