@@ -140,13 +140,20 @@ object AppUpdater {
             .getString(CACHE_UPDATE, null) ?: return null
         return try {
             val json = JSONObject(raw)
-            AppUpdate(
+            val cached = AppUpdate(
                 version = json.getString("version"),
                 notes = json.optString("notes"),
                 apkUrl = json.getString("apkUrl"),
                 fileName = json.getString("fileName"),
                 sha256 = json.optString("sha256")
             )
+            val installed = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+            if (compareVersions(installed, cached.version) >= 0) {
+                cacheUpdate(context, null)
+                null
+            } else {
+                cached
+            }
         } catch (_: Exception) {
             null
         }
