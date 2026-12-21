@@ -246,7 +246,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                             "⚠ تخطّينا نسخة Telegram: بيانات الجهاز فاضية وفي نسخة سابقة محفوظة"
                         } else {
                             val payload = CloudBackup.encryptedPayload(app, repo)
-                            if (payload.size > 20 * 1024 * 1024) {
+                            if (payload.size > 20_000_000) {
                                 "⚠ نسخة تيليجرام تخطّت 20 MB؛ تجاوزنا الرفع لأن الاستعادة عبر Bot API محدودة بالحجم ده"
                             } else {
                                 TelegramBackup.upload(p.telegramWorkerUrl, p.ownerEmail, telegramToken, payload)
