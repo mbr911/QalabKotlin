@@ -1821,9 +1821,17 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 listOf("system" to "حسب النظام", "light" to "فاتح", "dark" to "داكن")
                     .forEach { (k, t) -> Radio(t, prefs.theme == k) { prefs.updateTheme(k) } }
                 SettingsSwitchRow(
-                    label = "ألوان خلفية الجوال (نمط Material)",
-                    checked = prefs.theme == "material"
+                    label = "ألوان Material الديناميكية",
+                    checked = prefs.materialEnabled
                 ) { prefs.updateMaterialColors(it) }
+                val darkAppearance = prefs.theme == "dark" ||
+                    (prefs.theme == "system" && isSystemInDarkTheme())
+                if (darkAppearance) {
+                    SettingsSwitchRow(
+                        label = "الوضع الداكن AMOLED",
+                        checked = prefs.amoledDark
+                    ) { prefs.updateAmoledDark(it) }
+                }
                 Text("سمة اللون", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 val accentOptions = listOf(
                     "teal" to Color(0xFF006D78),
