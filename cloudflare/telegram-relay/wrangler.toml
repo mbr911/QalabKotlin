@@ -1,0 +1,7 @@
+name = "qalab-telegram-relay"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
