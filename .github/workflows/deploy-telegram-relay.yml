@@ -32,11 +32,11 @@ jobs:
             echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret first."
             exit 1
           fi
-          KV_LIST="$(wrangler kv namespace list --json)"
-          KV_ID="$(printf '%s' "$KV_LIST" | jq -r '.[] | select(.title == "QALAB_BACKUPS") | .id' | head -n 1)"
+          KV_LIST="$(wrangler kv namespace list)"
+          KV_ID="$(printf '%s' "$KV_LIST" | jq -r 'if type == "array" then .[] | select(.title == "QALAB_BACKUPS") | .id else empty end' 2>/dev/null | head -n 1 || true)"
           if [[ -z "$KV_ID" || "$KV_ID" == "null" ]]; then
             KV_OUTPUT="$(wrangler kv namespace create QALAB_BACKUPS)"
-            KV_ID="$(printf '%s\n' "$KV_OUTPUT" | sed -n 's/.*id = "\([a-f0-9-]*\)".*/\1/p' | head -n 1)"
+            KV_ID="$(printf '%s\n' "$KV_OUTPUT" | grep -Eo '[0-9a-f]{32}' | head -n 1)"
           fi
           if [[ -z "$KV_ID" ]]; then
             echo "::error::Could not find or create the QALAB_BACKUPS KV namespace."
