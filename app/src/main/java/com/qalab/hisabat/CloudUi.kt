@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ class CloudActions {
     var setAuto: (Boolean) -> Unit = {}
     /** استرجاع آخر نسخة سحابية (يطلب صلاحية قوقل) */
     var restore: () -> Unit = {}
+    var configureBackup: () -> Unit = {}
 }
 
 /**
@@ -41,6 +43,10 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
     // auto = تفعيل النسخ التلقائي، restore = استرجاع نسخة
     var purpose by remember { mutableStateOf("") }
     var askRestore by remember { mutableStateOf(false) }
+    var encryptedRestore by remember { mutableStateOf<ByteArray?>(null) }
+    var passwordMode by remember { mutableStateOf("") }
+    var backupPassword by remember { mutableStateOf("") }
+    var backupPasswordConfirm by remember { mutableStateOf("") }
 
     fun handleToken(t: String) {
         val job = purpose
@@ -60,11 +66,17 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                             prefs.setStatus("ما في نسخة سحابية في حسابك")
                             toast(ctx, "ما في نسخة سحابية في حسابك")
                         } else {
-                            val p = withContext(Dispatchers.IO) {
-                                val text = CloudBackup.gunzip(CloudBackup.download(t, list.first().id))
-                                repo.parseBackup(text)
+                            val bytes = withContext(Dispatchers.IO) { CloudBackup.download(t, list.first().id) }
+                            if (SecureBackup.isEncrypted(bytes) && !SecureBackup.hasCachedKey(ctx)) {
+                                encryptedRestore = bytes
+                                passwordMode = "restore"
+                            } else {
+                                val p = withContext(Dispatchers.IO) {
+                                    val compressed = if (SecureBackup.isEncrypted(bytes)) SecureBackup.decrypt(ctx, bytes) else bytes
+                                    repo.parseBackup(CloudBackup.gunzip(compressed))
+                                }
+                                if (p == null) toast(ctx, "النسخة السحابية غير صالحة") else pending = p
                             }
-                            if (p == null) toast(ctx, "النسخة السحابية غير صالحة") else pending = p
                         }
                     }
                 }
@@ -147,6 +159,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             }
         }
         actions.restore = { startAuth("restore") }
+        actions.configureBackup = { passwordMode = "setup"; backupPassword = ""; backupPasswordConfirm = "" }
     }
 
     // عند الدخول من جهاز جديد (بيانات فاضية) نعرض خيار الاسترجاع مرة واحدة فقط
