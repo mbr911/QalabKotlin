@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var repo: Repo
     private lateinit var prefs: Prefs
     private var bioShowing = false
+    private var installLaunchPath: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,13 +114,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
+            AppUpdater.cleanupInstalledUpdate(applicationContext)
             val info = withContext(kotlinx.coroutines.Dispatchers.IO) {
                 androidx.work.WorkManager.getInstance(applicationContext)
                     .getWorkInfosForUniqueWork(AppUpdateWorker.WORK_NAME).get().firstOrNull()
             }
             if (info?.state == androidx.work.WorkInfo.State.SUCCEEDED && AppUpdater.canInstallPackages(this@MainActivity)) {
                 val path = info.outputData.getString(AppUpdateWorker.KEY_FILE_PATH)
-                if (!path.isNullOrBlank()) {
+                if (!path.isNullOrBlank() && path != installLaunchPath) {
+                    installLaunchPath = path
                     try {
                         AppUpdater.installDownloaded(this@MainActivity, path)
                     } catch (error: Exception) {
@@ -127,7 +130,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            AppUpdater.cleanupInstalledUpdate(applicationContext)
         }
     }
 
