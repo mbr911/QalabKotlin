@@ -31,17 +31,39 @@
 
 لا تضع أي رمز في ملفات المشروع أو ترسله في المحادثات.
 
-### ج) تشغيل النشر
+### ج) تشغيل النشر من Termux واستلام الرابط تلقائياً (الطريقة الأسهل)
+
+بعد إضافة الأسرار أعلاه، نفّذ الأوامر دي في Termux:
+
+```bash
+pkg update
+pkg install gh jq
+gh auth login
+gh repo clone mbr911/QalabKotlin
+cd QalabKotlin
+git switch chatgpt-edits
+git pull
+bash scripts/deploy-telegram-backup-from-termux.sh
+```
+
+السكربت بيشغّل GitHub Actions، ينتظر اكتمال النشر، ينزّل رابط Worker الناتج، يحفظه في:
+
+`~/.config/qalab/telegram-worker-url.txt`
+
+ولو إضافة Termux:API موجودة، بينسخ الرابط للحافظة تلقائياً. بعد كده ألصق الرابط في إعدادات قِلاب. ما محتاج تفتح GitHub Actions أو تنسخ الرابط يدوياً.
+
+لو سبق استنسخت المستودع، ما تعيد أمر `gh repo clone`؛ ادخل مجلد `QalabKotlin` ونفّذ أوامر `git switch` و`git pull` ثم شغّل السكربت.
+
+### د) التشغيل اليدوي من GitHub (بديل)
 
 1. افتح https://github.com/mbr911/QalabKotlin/actions
 2. اختر **Deploy Telegram Backup Relay**.
 3. اضغط **Run workflow** واختر فرع `chatgpt-edits`.
-4. انتظر حتى تظهر علامة النجاح الخضراء.
-5. افتح تفاصيل التشغيل وانزل إلى **Summary** لنسخ رابط Worker.
+4. انتظر علامة النجاح الخضراء. رابط Worker محفوظ كذلك كـ Artifact باسم `telegram-worker-url`، وبيظهر في **Summary**.
 
-الـ Workflow ينشئ KV namespace باسم `QALAB_BACKUPS` أو يعيد استخدام الموجود، ثم يضبط أسرار Worker وينشره ويضبط Telegram Webhook. ما محتاج تثبّت Wrangler في Termux.
+الـ Workflow ينشئ KV namespace باسم `QALAB_BACKUPS` أو يعيد استخدام الموجود، ثم يضبط أسرار Worker وينشره ويضبط Telegram Webhook. Wrangler يعمل على خادم GitHub Linux، وليس داخل Android.
 
-**احتفظ برابط Worker**؛ حتدخله داخل إعدادات قِلاب. مخزن KV مربوط بحساب Cloudflare، والـ Workflow يعيد استخدامه في مرات النشر التالية.
+**مهم:** لازم تكون أضفت أسرار Cloudflare وTelegram في GitHub قبل تشغيل السكربت. ما تدخل الأسرار في Termux أو ترسلها في المحادثات.
 
 ## 3. ربط Telegram من قِلاب
 
