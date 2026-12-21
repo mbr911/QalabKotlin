@@ -2100,7 +2100,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     singleLine = true
                 )
                 OutlinedButton(
-                    enabled = !telegramBusy && prefs.telegramWorkerUrl.startsWith("https://"),
+                    enabled = !telegramBusy && prefs.telegramWorkerUrl.startsWith("https://") &&
+                        ((SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) != null && SecureBackup.hasCachedKey(ctx)) || telegramPassword.length >= 10),
                     onClick = {
                         telegramBusy = true
                         scope.launch {
