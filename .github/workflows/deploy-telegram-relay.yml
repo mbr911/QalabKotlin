@@ -91,10 +91,37 @@ jobs:
         run: |
           set -euo pipefail
           API_URL="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain"
-          HTTP_RESPONSE="$(curl --silent --show-error --write-out '\n%{http_code}' "$API_URL" \
+          HTTP_STATUS="$(curl --silent --show-error --output response.json --write-out '%{http_code}' "$API_URL" \
             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")"
-          HTTP_STATUS="${HTTP_RESPONSE##*
+          RESPONSE="$(cat response.json)"
+          SUBDOMAIN=""
+          if [[ "$HTTP_STATUS" == "200" ]]; then
+            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r 'if .success == true then .result.subdomain else empty end')"
+          elif [[ "$HTTP_STATUS" != "404" ]]; then
+            printf '%s\n' "$RESPONSE"
+            echo "::error::Cloudflare subdomain lookup failed with HTTP $HTTP_STATUS."
+            exit 1
+          fi
 
+          if [[ -z "$SUBDOMAIN" ]]; then
+            echo "No workers.dev subdomain is registered; creating qalab-backup."
+            HTTP_STATUS="$(curl --silent --show-error --output response.json --write-out '%{http_code}' -X PUT "$API_URL" \
+              -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              -H "Content-Type: application/json" \
+              --data '{"subdomain":"qalab-backup"}')"
+            RESPONSE="$(cat response.json)"
+            if [[ "$HTTP_STATUS" != "200" ]] || ! printf '%s' "$RESPONSE" | jq -e '.success == true' >/dev/null; then
+              printf '%s\n' "$RESPONSE"
+              echo "::error::Cloudflare could not register the workers.dev subdomain (HTTP $HTTP_STATUS)."
+              exit 1
+            fi
+            SUBDOMAIN="$(printf '%s' "$RESPONSE" | jq -r '.result.subdomain')"
+          fi
+          if [[ -z "$SUBDOMAIN" ]]; then
+            echo "::error::Cloudflare returned an empty workers.dev subdomain."
+            exit 1
+          fi
+          echo "Registered workers.dev subdomain: $SUBDOMAIN.workers.dev"
       - name: Deploy Worker
         id: deploy
         working-directory: cloudflare/telegram-relay
