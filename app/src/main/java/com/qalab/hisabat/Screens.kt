@@ -2007,17 +2007,18 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 )
                 SwitchRow("نسخ تلقائي يومياً — 9 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
                 if (prefs.cloudStatus.isNotEmpty()) {
-                    val needsGoogleReauth = prefs.cloudStatus.contains("GOOGLE_REAUTH_REQUIRED")
                     Text(
-                        if (needsGoogleReauth) "صلاحية Google Drive محتاجة تجديد عشان النسخ اليومي يرجع يشتغل."
-                        else prefs.cloudStatus,
+                        prefs.cloudStatus.removePrefix("⚠ GOOGLE_REAUTH_REQUIRED: "),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (prefs.cloudStatus.startsWith("⚠")) badColor() else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (needsGoogleReauth) {
-                        TextButton(onClick = { cloud.reauthorizeGoogle() }, enabled = !cloud.busy) {
-                            Text(if (cloud.busy) "جارٍ تجديد الصلاحية..." else "إعادة ربط Google Drive")
-                        }
+                }
+                if (prefs.cloudLinked) {
+                    TextButton(
+                        onClick = { cloud.reauthorizeGoogle() },
+                        enabled = !cloud.busy
+                    ) {
+                        Text(if (cloud.busy) "جارٍ فتح صلاحية Google..." else "إعادة ربط Google Drive")
                     }
                 }
                 if (!prefs.restoreDone) {
