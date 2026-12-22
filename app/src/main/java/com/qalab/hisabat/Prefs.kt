@@ -74,7 +74,7 @@ class Prefs(ctx: Context) {
     var cloudEmail by mutableStateOf(sp.getString("cloudEmail", "") ?: "")
     var cloudStatus by mutableStateOf(sp.getString("cloudStatus", "") ?: "")
     var autoBackup by mutableStateOf(sp.getBoolean("autoBackup", false))
-    var telegramWorkerUrl by mutableStateOf(sp.getString("telegramWorkerUrl", "") ?: "")
+    var telegramWorkerUrl by mutableStateOf(sp.getString("telegramWorkerUrl", TelegramBackup.WORKER_URL)?.takeIf { it.isNotBlank() } ?: TelegramBackup.WORKER_URL)
     var telegramLinked by mutableStateOf(sp.getBoolean("telegramLinked", false))
     var telegramStatus by mutableStateOf(sp.getString("telegramStatus", "") ?: "")
     // هل تم استرجاع النسخة السحابية على هذا الجهاز؟ (بعدها يختفي خيار الاسترجاع)
