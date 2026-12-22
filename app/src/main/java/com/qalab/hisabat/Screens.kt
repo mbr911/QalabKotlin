@@ -1972,20 +1972,30 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
 
         item {
             SettingsSection("النسخ السحابي التلقائي", "backup", expandedSection, onToggle = { expandedSection = if (expandedSection == "backup") "" else "backup" }) {
+                Text(
+                    if (SecureBackup.hasCachedKey(ctx)) "✓ التشفير مفعّل"
+                    else "كلمة مرور النسخ مطلوبة",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (SecureBackup.hasCachedKey(ctx)) MaterialTheme.colorScheme.primary else badColor()
+                )
                 if (!SecureBackup.isConfigured(ctx)) {
                     TextButton(onClick = { cloud.configureBackup() }, enabled = !cloud.busy) {
-                        Text("إعداد كلمة مرور النسخ الاحتياطي")
+                        Text("إعداد كلمة مرور النسخ")
                     }
-                    Text("كلمة المرور مطلوبة مرة واحدة. احتفظ بيها، لأنها الوسيلة الوحيدة لفك النسخة على جهاز جديد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("✓ النسخ الاحتياطي مشفّر بكلمة مرورك", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                } else if (!SecureBackup.hasCachedKey(ctx)) {
+                    Text("استعد مفتاح النسخ بكلمة المرور الأصلية من خيار استعادة Telegram.", style = MaterialTheme.typography.bodySmall)
                 }
-                SwitchRow("نسخ تلقائي يومياً 9:00 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
-                TextLatin(
-                    "سيُربط النسخ بحساب قوقل الخاص ببريدك: ${prefs.ownerEmail}",
+                val destinations = listOfNotNull(
+                    if (prefs.cloudLinked) "Google Drive" else null,
+                    if (prefs.telegramLinked) "Telegram" else null
+                )
+                Text(
+                    if (destinations.isEmpty()) "اربط Google Drive أو Telegram للنسخ السحابي"
+                    else "النسخ إلى: " + destinations.joinToString(" + "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                SwitchRow("نسخ تلقائي يومياً — 9 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
                 if (prefs.cloudStatus.isNotEmpty()) {
                     Text(
                         prefs.cloudStatus, style = MaterialTheme.typography.bodySmall,
@@ -1999,12 +2009,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 }
 
                 HorizontalDivider()
-                Text("نسخ احتياطي إضافي على Telegram", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "النسخ مشفّر قبل إرساله، والخادم مدمج داخل التطبيق. الحد الحالي 20 MB.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Telegram", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("نسخة مشفّرة في محادثة البوت — الحد 20 MB.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 if (!prefs.telegramLinked) {
                     Button(
@@ -2041,6 +2047,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                         try {
                                             val email = prefs.ownerEmail
                                             val token = withContext(Dispatchers.Default) {
+                                                SecureBackup.ensurePassword(ctx, telegramPassword)
                                                 SecureBackup.deriveTelegramAuthToken(email, telegramPassword).also {
                                                     SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
                                                 }
@@ -2085,11 +2092,15 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                             SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
                                             SecureBackup.deriveTelegramAuthToken(email, telegramPassword)
                                         }
+                                    prefs.updateTelegramStatus("تم تأكيد البوت. انتظر دقيقة أو دقيقتين لمزامنة الربط...")
                                     val linked = withContext(Dispatchers.IO) {
-                                        TelegramBackup.isLinked(TelegramBackup.WORKER_URL, email, token)
+                                        TelegramBackup.waitForLink(TelegramBackup.WORKER_URL, email, token)
                                     }
                                     prefs.updateTelegramLinked(linked)
-                                    prefs.updateTelegramStatus(if (linked) "✓ الربط شغال" else "لسه ما اكتمل الربط. افتح البوت واضغط Start.")
+                                    prefs.updateTelegramStatus(
+                                        if (linked) "✓ Telegram مربوط وجاهز للنسخ"
+                                        else "تأخر ظهور الربط. انتظر دقيقة أو دقيقتين ثم أعد التحقق."
+                                    )
                                 } catch (e: Exception) {
                                     prefs.updateTelegramLinked(false)
                                     prefs.updateTelegramStatus("⚠ " + (e.message ?: "فشل التحقق"))
