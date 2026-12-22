@@ -69,8 +69,8 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                     "restore" -> {
                         val list = withContext(Dispatchers.IO) { CloudBackup.list(t) }
                         if (list.isEmpty()) {
-                            prefs.setStatus("ما في نسخة سحابية في حسابك")
-                            toast(ctx, "ما في نسخة سحابية في حسابك")
+                            prefs.setStatus("لا توجد نسخة سحابية في حسابك")
+                            toast(ctx, "لا توجد نسخة سحابية في حسابك")
                         } else {
                             val bytes = withContext(Dispatchers.IO) { CloudBackup.download(t, list.first().id) }
                             if (SecureBackup.isEncrypted(bytes) && !SecureBackup.canDecryptWithCachedKey(ctx, bytes)) {
@@ -113,8 +113,8 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             actions.busy = false
             val apiEx = e as? com.google.android.gms.common.api.ApiException
             val msg = when (apiEx?.statusCode) {
-                10 -> "كود 10 (DEVELOPER_ERROR): بصمة SHA-1 غير مسجلة في Google Cloud Console لنفس اسم الحزمة com.qalab.hisabat"
-                12500 -> "كود 12500: تأكد من تفعيل Google Drive API وإضافة البريد في Test Users في Google Cloud Console"
+                10 -> "تعذّر الربط مع Google. حاول مرة أخرى."
+                12500 -> "تعذّر الربط مع Google. حاول مرة أخرى لاحقاً."
                 else -> e.message ?: e.toString()
             }
             prefs.setStatus("⚠ ما اكتملت الصلاحية: $msg")
@@ -137,7 +137,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                         if (p == "auto") prefs.updateAutoBackup(false)
                         purpose = ""
                         actions.busy = false
-                        prefs.setStatus("⚠ Google ما رجّع صلاحية Drive. افتح اختيار حساب Google ووافق على الوصول، ثم جرّب إعادة الربط مرة تانية.")
+                        prefs.setStatus("⚠ Google ما رجّع صلاحية Drive. أعد اختيار الحساب ووافق على الوصول.")
                     }
                 }
             }
@@ -147,8 +147,8 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                 actions.busy = false
                 val apiEx = e as? com.google.android.gms.common.api.ApiException
                 val msg = when (apiEx?.statusCode) {
-                    10 -> "كود 10 (DEVELOPER_ERROR): بصمة SHA-1 غير مسجلة في Google Cloud Console لنفس اسم الحزمة com.qalab.hisabat"
-                    12500 -> "كود 12500: تأكد من تفعيل Google Drive API وإضافة البريد في Test Users في Google Cloud Console"
+                    10 -> "تعذّر الربط مع Google. حاول مرة أخرى."
+                    12500 -> "تعذّر الربط مع Google. حاول مرة أخرى لاحقاً."
                     else -> e.message ?: e.toString()
                 }
                 prefs.setStatus("⚠ فشل الاتصال بقوقل: $msg")

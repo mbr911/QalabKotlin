@@ -33,7 +33,6 @@ private class PdfBuilder(val ctx: Context, val prefs: Prefs, val base: Float, va
     lateinit var cv: Canvas
     var y = 0f
     var no = 0
-    /** عدد الصفحات الكلي (يُعرف بعد مرور أول) */
     var totalPages = 0
     private val appVersion: String by lazy {
         try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.0" } catch (_: Exception) { "1.0" }
@@ -301,7 +300,7 @@ object StatementPdf {
         b.tableHeader?.invoke()
 
         if (lines.isEmpty()) {
-            val cells = arrayListOf("", "ما في حركات", "", "")
+            val cells = arrayListOf("", "لا توجد حركات", "", "")
             if (showBal) cells.add("")
             b.row(cells, cols, false, null, dark)
         }
@@ -380,7 +379,6 @@ object StatementPdf {
         return b
     }
 
-    /** يبني كشف الحساب PDF ويرجّع الملف: مرور أول لعدّ الصفحات ثم رسم نهائي يكتب "من N" */
     fun build(ctx: Context, repo: Repo, d: Ledger, prefs: Prefs, kind: String, who: String, fromDate: String = "", toDate: String = ""): File {
         val counter = render(ctx, repo, d, prefs, kind, who, fromDate, toDate, 0)
         val pages = counter.no

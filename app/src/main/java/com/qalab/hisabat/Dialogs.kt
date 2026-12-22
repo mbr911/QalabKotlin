@@ -225,7 +225,7 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
     val name = if (isLoader) d.loaderName(who) else d.customerName(who)
     val phone = (if (isLoader) d.loaders.firstOrNull { it.id == who }?.phone else d.customers.firstOrNull { it.id == who }?.phone) ?: ""
     
-    var fromDate by remember { mutableStateOf("") }
+    var fromDate by remember { mutableStateOf(if (prefs.defaultThisMonth) java.time.LocalDate.now().withDayOfMonth(1).toString() else "") }
     var toDate by remember { mutableStateOf("") }
     var showFromPicker by remember { mutableStateOf(false) }
     var showToPicker by remember { mutableStateOf(false) }
@@ -317,7 +317,7 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                     }
                     item {
                         Text(
-                            "الأحمر: إضافة مستحقات، الأخضر: دفعات. القائمة من الأقدم للأحدث لحساب الرصيد التراكمي.",
+                            "الترتيب من الأقدم للأحدث لحساب الرصيد",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -338,19 +338,19 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                             }
                         }
                     }
-                    if (lines.isEmpty()) item { Text("ما في حركات في هذه الفترة") }
+                    if (lines.isEmpty()) item { Text("لا توجد حركات في هذه الفترة") }
                     itemsIndexed(lines) { _, e ->
                         Panel {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(formatTsWithDay(e.ts, prefs.showTimeInCards), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    "\u200E" + (if (e.debit > 0) "+" + fmtFullc(e.debit) else "-" + fmtFullc(e.credit)),
+                                    "\u200E" + (if (e.debit > 0) "+" + shownMoney(fmtFullc(e.debit)) else "-" + shownMoney(fmtFullc(e.credit))),
                                     color = if (e.debit > 0) plusColor else goodColor(), fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(e.text, style = MaterialTheme.typography.bodyMedium)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("الرصيد ${fmtFullc(e.balance)}", style = MaterialTheme.typography.labelMedium)
+                                Text("الرصيد ${shownMoney(fmtFullc(e.balance))}", style = MaterialTheme.typography.labelMedium)
                                 val tid = e.tripId
                                 val pid = e.payId
                                 val adjId = e.adjId
@@ -945,8 +945,8 @@ fun StatementPreviewDialog(
 
                     Button(
                         onClick = {
-                            if (phone.isBlank()) toast(ctx, "ما في رقم واتساب مسجل، اختار الشخص من واتساب")
-                            pdfFile?.let { f -> PdfShare.whatsapp(ctx, f, phone, prefs.countryCode, d.summaryText(kind, who)) }
+                            if (phone.isBlank()) toast(ctx, "لا يوجد رقم واتساب مسجّل لهذا الشخص")
+                            pdfFile?.let { f -> PdfShare.whatsapp(ctx, f, phone, prefs.countryCode, renderReminder(prefs, d, kind, who)) }
                         },
                         enabled = !busy && pdfFile != null,
                         colors = ButtonDefaults.buttonColors(containerColor = goodColor()),

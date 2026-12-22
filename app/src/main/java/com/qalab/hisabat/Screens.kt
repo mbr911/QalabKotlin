@@ -194,7 +194,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                         Stat("صافي الأرباح", fmtc(net), Modifier.weight(1f), if (net < 0) badColor() else goodColor())
                     }
                     Text(
-                        "صافي الربح = إجمالي المبيعات − تكلفة اللوادر − مصاريف التشغيل",
+                        "صافي الربح = المبيعات − اللوادر − المصاريف",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp)
@@ -344,7 +344,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                 if (d.orders.isEmpty()) {
                     item {
                         Panel {
-                            Text("ما في طلبات مسجلة حالياً", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("لا توجد طلبات مسجلة حالياً", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else {
@@ -385,7 +385,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                 if (currentWeekTrips.isEmpty()) {
                     item {
                         Panel {
-                            Text("ما في شحنات مسجلة هذا الأسبوع (من السبت للجمعة)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("لا توجد شحنات هذا الأسبوع (من السبت للجمعة)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else {
@@ -743,7 +743,7 @@ fun AllTripsDialog(repo: Repo, prefs: Prefs, onDismiss: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     if (filteredTrips.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("ما في شحنات مطابقة هذا الشهر", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("لا توجد شحنات في هذا الشهر", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(
@@ -1224,6 +1224,14 @@ fun PartyList(repo: Repo, prefs: Prefs, kind: String) {
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (parties.isEmpty()) item {
+                Text(
+                    if (q.isEmpty()) "لا يوجد أحد بعد. اضغط إضافة لتبدأ." else "لا توجد نتائج للبحث",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp)
+                )
+            }
             items(parties, key = { it.first }) { x ->
                 PartyCard(repo, kind, x.first, x.second, x.third, { editing = x.first }, { stmtFor = x.first })
             }
@@ -1446,7 +1454,7 @@ fun ProfitCalcDialog(repo: Repo, onDismiss: () -> Unit) {
                         Text("سجل المصروفات (${d.diesel.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     if (d.diesel.isEmpty()) {
-                        item { Text("ما في مصروفات مسجلة", style = MaterialTheme.typography.bodySmall) }
+                        item { Text("لا توجد مصروفات مسجلة", style = MaterialTheme.typography.bodySmall) }
                     } else {
                         items(d.diesel.sortedByDescending { it.ts }, key = { it.id }) { x ->
                             Panel {
@@ -1704,7 +1712,7 @@ fun AllExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     if (filtered.isEmpty()) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("ما في مصروفات مطابقة", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("لا توجد مصروفات في هذه الفترة", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(
@@ -1755,6 +1763,79 @@ fun AllExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("إلغاء") } }
         ) { DatePicker(state = st) }
+    }
+}
+
+@Composable
+private fun SettingsGroupTitle(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun AboutCard() {
+    val ctx = LocalContext.current
+    val version = remember {
+        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+    }
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(Icons.Filled.Info, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text("قِلاب", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "الإصدار " + version,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudSubCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun CloudChip(text: String, ok: Boolean) {
+    val bg = if (ok) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+    val fg = if (ok) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
+    Surface(shape = CircleShape, color = bg) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = fg
+        )
     }
 }
 
@@ -1854,6 +1935,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
         Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f)) {
             Page(topPadding = 0.dp) {
+        item {
+            SettingsGroupTitle("الحساب والأمان")
+        }
                 item {
                     AccountHeader(
                 prefs,
@@ -1867,13 +1951,22 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                         if (can) {
                             SettingsSwitchRow("تسجيل الدخول بالبصمة", prefs.bioLogin) { prefs.updateBioLogin(it) }
                         } else {
-                            Text("جهازك لا يدعم البصمة أو لم تُضف بصمة بعد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("البصمة غير متاحة على هذا الجهاز.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("يُقفل التطبيق بعد عدة محاولات فاشلة للرمز، وتزيد مدة الانتظار مع كل محاولة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        Text("القفل التلقائي بعد الخروج", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        listOf(0 to "إيقاف", 1 to "بعد دقيقة", 5 to "بعد 5 دقائق", 15 to "بعد 15 دقيقة").forEach { (m, t) ->
+                            Radio(t, prefs.autoLockMin == m) { prefs.autoLockMin = m; prefs.saveFeatures() }
+                        }
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        SettingsSwitchRow("إخفاء المبالغ في الشاشات", prefs.hideMoney) { prefs.hideMoney = it; prefs.saveFeatures() }
                     }
                 }
         
         
+        item {
+            SettingsGroupTitle("المظهر والتنقل")
+        }
         item {
             SettingsSection("المظهر والخط", "appearance", expandedSection, onToggle = { expandedSection = if (expandedSection == "appearance") "" else "appearance" }) {
                 listOf("system" to "حسب النظام", "light" to "فاتح", "dark" to "داكن")
@@ -1934,6 +2027,10 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     valueRange = 0.85f..1.35f,
                     steps = 3
                 )
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                SettingsSwitchRow("وضع مضغوط", prefs.compactUi) { prefs.compactUi = it; prefs.saveFeatures() }
+                SettingsSwitchRow("الأرقام العربية", prefs.arabicDigits) { prefs.arabicDigits = it; prefs.saveFeatures() }
+                SettingsSwitchRow("التاريخ: سنة-شهر-يوم", prefs.dateYmd) { prefs.dateYmd = it; prefs.saveFeatures() }
             }
         }
 
@@ -1952,113 +2049,84 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
         }
 
         item {
-            SettingsSection("تنسيق كشف الحساب (PDF)", "pdf", expandedSection, onToggle = { expandedSection = if (expandedSection == "pdf") "" else "pdf" }) {
-                Field("ملاحظة أسفل الكشف", prefs.stFooter, { prefs.stFooter = it; prefs.saveStatement() })
-                Field("العملة (مثلا ج.س)", prefs.stCurrency, { prefs.stCurrency = it; prefs.saveStatement(); updateMoneyCurrency(it) })
-                Field(
-                    "رمز الدولة لأرقام الواتساب (مثلا 249)", prefs.countryCode,
-                    { prefs.countryCode = it.filter { c -> c.isDigit() }; prefs.saveStatement() }, phone = true
-                )
-                OutlinedButton(
-                    onClick = {
-                        val l = d.loaders.firstOrNull()
-                        val c = d.customers.firstOrNull()
-                        val target: Pair<String, String>? =
-                            if (l != null) "loader" to l.id else if (c != null) "customer" to c.id else null
-                        if (target == null) {
-                            toast(ctx, "ضيف لودر أو زبون أول")
-                        } else {
-                            val ledger = repo.data
-                            scope.launch {
-                                val f = try {
-                                    withContext(Dispatchers.IO) { StatementPdf.build(ctx, repo, ledger, prefs, target.first, target.second) }
-                                } catch (e: Exception) { null }
-                                if (f == null) toast(ctx, "ما قدرت أجهز المعاينة") else PdfShare.open(ctx, f)
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Filled.PictureAsPdf, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("معاينة الكشف")
-                }
-            }
+            SettingsGroupTitle("النسخ الاحتياطي والاسترجاع")
         }
-
         item {
-            SettingsSection("النسخ الاحتياطي المحلي", "local", expandedSection, onToggle = { expandedSection = if (expandedSection == "local") "" else "local" }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    var savingBackup by remember { mutableStateOf(false) }
-                    Button(enabled = !savingBackup, onClick = {
-                        if (savingBackup) return@Button
-                        savingBackup = true
-                        scope.launch {
-                            // قراءة الصور وضغطها في الخلفية (كانت تسبب تجمد/ANR مع الصور)
-                            val ok = withContext(Dispatchers.IO) { LocalBackup.save(ctx, repo, prefs, false) }
-                            if (ok) prefs.markBackup()
-                            savingBackup = false
-                            toast(ctx, if (ok) "تم حفظ النسخة في مجلد Downloads" else "فشل الحفظ")
-                        }
-                    }, modifier = Modifier.weight(1f)) { Text(if (savingBackup) "جارٍ النسخ..." else "عمل نسخة") }
-                    OutlinedButton(onClick = {
-                        openDoc.launch(arrayOf("*/*"))
-                    }, modifier = Modifier.weight(1f)) { Text("استعادة") }
-                }
-                Text("آخر نسخة محلية: " + (if (prefs.lastBackup.isEmpty()) "ما في" else prefs.lastBackup), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        item {
-            SettingsSection("النسخ السحابي التلقائي", "backup", expandedSection, onToggle = { expandedSection = if (expandedSection == "backup") "" else "backup" }) {
-                Text(
-                    if (SecureBackup.hasCachedKey(ctx)) "✓ التشفير مفعّل"
-                    else "كلمة مرور النسخ مطلوبة",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (SecureBackup.hasCachedKey(ctx)) MaterialTheme.colorScheme.primary else badColor()
-                )
-                if (!SecureBackup.isConfigured(ctx)) {
-                    TextButton(onClick = { cloud.configureBackup() }, enabled = !cloud.busy) {
-                        Text("إعداد كلمة مرور النسخ")
-                    }
-                } else if (!SecureBackup.hasCachedKey(ctx)) {
-                    Text("استعد مفتاح النسخ بكلمة المرور الأصلية من خيار استعادة Telegram.", style = MaterialTheme.typography.bodySmall)
-                }
+            SettingsSection("النسخ السحابي", "backup", expandedSection, onToggle = { expandedSection = if (expandedSection == "backup") "" else "backup" }) {
+                val encryptionOn = SecureBackup.hasCachedKey(ctx)
                 val destinations = listOfNotNull(
                     if (prefs.cloudLinked) "Google Drive" else null,
                     if (prefs.telegramLinked) "Telegram" else null
                 )
-                Text(
-                    if (destinations.isEmpty()) "اربط Google Drive أو Telegram للنسخ السحابي"
-                    else "النسخ إلى: " + destinations.joinToString(" + "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                SwitchRow("نسخ تلقائي يومياً — 9 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
-                if (prefs.cloudStatus.isNotEmpty()) {
-                    Text(
-                        prefs.cloudStatus.removePrefix("⚠ GOOGLE_REAUTH_REQUIRED: "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (prefs.cloudStatus.startsWith("⚠")) badColor() else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(
-                    onClick = { cloud.reauthorizeGoogle() },
-                    enabled = !cloud.busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (cloud.busy) "جارٍ فتح صلاحية Google..." else if (prefs.cloudLinked) "إعادة ربط Google Drive" else "ربط Google Drive")
-                }
-                if (!prefs.restoreDone) {
-                    TextButton(onClick = { cloud.restore() }, enabled = !cloud.busy) {
-                        Text(if (cloud.busy) "جارٍ العمل..." else "استرجاع النسخة السحابية")
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+                    CloudSubCard("الحالة") {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CloudChip(if (encryptionOn) "التشفير مفعّل" else "التشفير غير مفعّل", encryptionOn)
+                            Text(
+                                if (destinations.isEmpty()) "اربط Google Drive أو Telegram للنسخ السحابي" else "الوجهات: " + destinations.joinToString(" + "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            "آخر نسخة: " + (if (prefs.lastBackup.isEmpty()) "لم تُنفَّذ بعد" else prefs.lastBackup),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!SecureBackup.isConfigured(ctx)) {
+                            Button(onClick = { cloud.configureBackup() }, enabled = !cloud.busy, modifier = Modifier.fillMaxWidth()) {
+                                Text("إعداد كلمة مرور النسخ")
+                            }
+                        } else if (!encryptionOn) {
+                            Text(
+                                "استعد مفتاح النسخ بكلمة المرور الأصلية من خيار استعادة Telegram.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                }
 
-                HorizontalDivider()
-                Text("Telegram", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("نسخة مشفّرة في محادثة البوت — الحد 20 MB.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CloudSubCard("النسخ التلقائي") {
+                        SwitchRow("نسخ تلقائي يومياً — 9 صباحاً", prefs.autoBackup) { cloud.setAuto(it) }
+                    }
 
+                    CloudSubCard("Google Drive") {
+                        Text(
+                            if (prefs.cloudLinked) "✓ مربوط" else "غير مربوط",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (prefs.cloudLinked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (prefs.cloudStatus.isNotEmpty()) {
+                            Text(
+                                prefs.cloudStatus.removePrefix("⚠ GOOGLE_REAUTH_REQUIRED: "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (prefs.cloudStatus.startsWith("⚠")) badColor() else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { cloud.reauthorizeGoogle() },
+                            enabled = !cloud.busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (cloud.busy) "جارٍ فتح صلاحية Google..."
+                                else if (prefs.cloudLinked) "إعادة ربط Google Drive" else "ربط Google Drive"
+                            )
+                        }
+                        if (!prefs.restoreDone) {
+                            TextButton(onClick = { cloud.restore() }, enabled = !cloud.busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (cloud.busy) "جارٍ العمل..." else "استرجاع من Google Drive")
+                            }
+                        }
+                    }
+
+                    CloudSubCard("Telegram") {
+                        Text(
+                            "نسخة مشفّرة في محادثة البوت — الحد 20 MB.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                 if (!prefs.telegramLinked) {
                     Button(
                         enabled = !telegramBusy,
@@ -2068,7 +2136,6 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 } else {
                     Text("✓ Telegram مربوط بالحساب", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 }
-
                 if (showTelegramPasswordDialog) {
                     AlertDialog(
                         onDismissRequest = { if (!telegramBusy) showTelegramPasswordDialog = false },
@@ -2191,6 +2258,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     ) { Text("نسخ الآن") }
                 }
 
+                    }
+
+                    CloudSubCard("الاسترجاع") {
                 if (!SecureBackup.hasCachedKey(ctx)) {
                     TextButton(onClick = { telegramPasswordForRestore = true; showTelegramPasswordDialog = true }) {
                         Text("إدخال كلمة مرور النسخة للاستعادة على هذا الجهاز")
@@ -2235,10 +2305,121 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 if (prefs.telegramStatus.isNotEmpty()) {
                     Text(prefs.telegramStatus, style = MaterialTheme.typography.bodySmall, color = if (prefs.telegramStatus.startsWith("⚠")) badColor() else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+
+                    }
+                }
             }
         }
         item {
+            SettingsSection("النسخ الاحتياطي المحلي", "local", expandedSection, onToggle = { expandedSection = if (expandedSection == "local") "" else "local" }) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    var savingBackup by remember { mutableStateOf(false) }
+                    Button(enabled = !savingBackup, onClick = {
+                        if (savingBackup) return@Button
+                        savingBackup = true
+                        scope.launch {
+                            // قراءة الصور وضغطها في الخلفية (كانت تسبب تجمد/ANR مع الصور)
+                            val ok = withContext(Dispatchers.IO) { LocalBackup.save(ctx, repo, prefs, false) }
+                            if (ok) prefs.markBackup()
+                            savingBackup = false
+                            toast(ctx, if (ok) "تم حفظ النسخة في مجلد Downloads" else "فشل الحفظ")
+                        }
+                    }, modifier = Modifier.weight(1f)) { Text(if (savingBackup) "جارٍ النسخ..." else "عمل نسخة") }
+                    OutlinedButton(onClick = {
+                        openDoc.launch(arrayOf("*/*"))
+                    }, modifier = Modifier.weight(1f)) { Text("استعادة") }
+                }
+                Text("آخر نسخة محلية: " + (if (prefs.lastBackup.isEmpty()) "لا توجد" else prefs.lastBackup), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        item {
+            SettingsGroupTitle("الكشوف والتقارير")
+        }
+        item {
+            SettingsSection("تنسيق كشف الحساب (PDF)", "pdf", expandedSection, onToggle = { expandedSection = if (expandedSection == "pdf") "" else "pdf" }) {
+                Field("ملاحظة أسفل الكشف", prefs.stFooter, { prefs.stFooter = it; prefs.saveStatement() })
+                Field("العملة (مثلا ج.س)", prefs.stCurrency, { prefs.stCurrency = it; prefs.saveStatement(); updateMoneyCurrency(it) })
+                Field(
+                    "رمز الدولة لأرقام الواتساب (مثلا 249)", prefs.countryCode,
+                    { prefs.countryCode = it.filter { c -> c.isDigit() }; prefs.saveStatement() }, phone = true
+                )
+                OutlinedButton(
+                    onClick = {
+                        val l = d.loaders.firstOrNull()
+                        val c = d.customers.firstOrNull()
+                        val target: Pair<String, String>? =
+                            if (l != null) "loader" to l.id else if (c != null) "customer" to c.id else null
+                        if (target == null) {
+                            toast(ctx, "ضيف لودر أو زبون أول")
+                        } else {
+                            val ledger = repo.data
+                            scope.launch {
+                                val f = try {
+                                    withContext(Dispatchers.IO) { StatementPdf.build(ctx, repo, ledger, prefs, target.first, target.second) }
+                                } catch (e: Exception) { null }
+                                if (f == null) toast(ctx, "ما قدرت أجهز المعاينة") else PdfShare.open(ctx, f)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.PictureAsPdf, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("معاينة الكشف")
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (exportFullCsv(repo)) toast(ctx, "تم الحفظ في Downloads") else toast(ctx, "فشل التصدير")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Download, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("تصدير الدفتر (Excel)")
+                }
+                SettingsSwitchRow("الكشف يبدأ من أول الشهر", prefs.defaultThisMonth) { prefs.defaultThisMonth = it; prefs.saveFeatures() }
+                Field("نص رسالة التذكير (يدعم {name} و{amount})", prefs.reminderTemplate, { prefs.reminderTemplate = it; prefs.saveFeatures() })
+            }
+        }
+
+        item {
+            SettingsGroupTitle("الإشعارات والتذكير")
+        }
+        item {
+            SettingsSection("التذكيرات", "reminders", expandedSection, onToggle = { expandedSection = if (expandedSection == "reminders") "" else "reminders" }) {
+                Text("مستحقات متأخرة", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                listOf(0 to "إيقاف", 7 to "7 أيام", 15 to "15 يوماً", 30 to "30 يوماً").forEach { (n, t) ->
+                    Radio(t, prefs.overdueDays == n) {
+                        prefs.overdueDays = n
+                        prefs.saveFeatures()
+                        if (n > 0) requestNotifyPermission(act)
+                        ReminderScheduler.refresh(ctx, prefs)
+                    }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                SettingsSwitchRow("تذكير أسبوعي بعمل نسخة احتياطية", prefs.backupReminder) {
+                    prefs.backupReminder = it
+                    prefs.saveFeatures()
+                    if (it) requestNotifyPermission(act)
+                    ReminderScheduler.refresh(ctx, prefs)
+                }
+                SettingsSwitchRow("تذكير بالطلبات غير المكتملة", prefs.unfinishedReminder) {
+                    prefs.unfinishedReminder = it
+                    prefs.saveFeatures()
+                    if (it) requestNotifyPermission(act)
+                    ReminderScheduler.refresh(ctx, prefs)
+                }
+            }
+        }
+        item {
+            SettingsGroupTitle("التطبيق")
+        }
+        item {
             UpdateSettingsCard()
+        }
+        item {
+            AboutCard()
         }
             }
         }

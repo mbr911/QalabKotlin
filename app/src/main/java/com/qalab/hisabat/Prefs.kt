@@ -55,6 +55,34 @@ class Prefs(ctx: Context) {
     var stRecCols by mutableStateOf(3)
     var showTimeInCards by mutableStateOf(sp.getBoolean("showTimeInCards", true))
 
+    var hideMoney by mutableStateOf(sp.getBoolean("hideMoney", false))
+    var autoLockMin by mutableStateOf(sp.getInt("autoLockMin", 0))
+    var overdueDays by mutableStateOf(sp.getInt("overdueDays", 0))
+    var backupReminder by mutableStateOf(sp.getBoolean("backupReminder", false))
+    var unfinishedReminder by mutableStateOf(sp.getBoolean("unfinishedReminder", false))
+    var arabicDigits by mutableStateOf(sp.getBoolean("arabicDigits", false))
+    var dateYmd by mutableStateOf(sp.getBoolean("dateYmd", false))
+    var defaultThisMonth by mutableStateOf(sp.getBoolean("defaultThisMonth", false))
+    var compactUi by mutableStateOf(sp.getBoolean("compactUi", false))
+    var reminderTemplate by mutableStateOf(sp.getString("reminderTpl", DEFAULT_REMINDER_TEMPLATE) ?: DEFAULT_REMINDER_TEMPLATE)
+
+    fun saveFeatures() {
+        sp.edit()
+            .putBoolean("hideMoney", hideMoney).putInt("autoLockMin", autoLockMin)
+            .putInt("overdueDays", overdueDays).putBoolean("backupReminder", backupReminder)
+            .putBoolean("unfinishedReminder", unfinishedReminder).putBoolean("arabicDigits", arabicDigits)
+            .putBoolean("dateYmd", dateYmd).putBoolean("defaultThisMonth", defaultThisMonth)
+            .putBoolean("compactUi", compactUi).putString("reminderTpl", reminderTemplate)
+            .apply()
+        applyFeatureGlobals()
+    }
+
+    fun applyFeatureGlobals() {
+        moneyHidden = hideMoney
+        digitsArabic = arabicDigits
+        dateYmdOrder = dateYmd
+    }
+
     fun saveGeneral() {
         sp.edit().putBoolean("showTimeInCards", showTimeInCards).apply()
     }
@@ -159,7 +187,6 @@ class Prefs(ctx: Context) {
     fun updateIconsOnly(v: Boolean) { iconsOnly = v; sp.edit().putBoolean("iconsOnly", v).apply() }
     fun updateBioLogin(v: Boolean) { bioLogin = v; sp.edit().putBoolean("bioLogin", v).apply() }
 
-    /** حد المحاولات: بعد 5 محاولات فاشلة يُقفل الدخول لمدة تتصاعد مع كل فشل */
     fun pinLockRemainingMs(): Long = maxOf(0L, sp.getLong("pinLockUntil", 0L) - System.currentTimeMillis())
 
     fun onPinFailed() {
