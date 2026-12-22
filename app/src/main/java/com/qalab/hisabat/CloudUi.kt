@@ -105,7 +105,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                 if (purpose == "auto") prefs.updateAutoBackup(false)
                 purpose = ""
                 actions.busy = false
-                prefs.setStatus("⚠ ما وصل توكن من قوقل")
+                prefs.setStatus("⚠ Google ما رجّع صلاحية Drive. أعد اختيار الحساب ووافق على الوصول.")
             }
         } catch (e: Exception) {
             if (purpose == "auto") prefs.updateAutoBackup(false)
@@ -137,6 +137,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                         if (p == "auto") prefs.updateAutoBackup(false)
                         purpose = ""
                         actions.busy = false
+                        prefs.setStatus("⚠ Google ما رجّع صلاحية Drive. افتح اختيار حساب Google ووافق على الوصول، ثم جرّب إعادة الربط مرة تانية.")
                     }
                 }
             }
