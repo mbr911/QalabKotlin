@@ -128,7 +128,7 @@ class Prefs(ctx: Context) {
     fun reloadCloud() {
         cloudEmail = sp.getString("cloudEmail", "") ?: ""
         cloudStatus = sp.getString("cloudStatus", "") ?: ""
-        telegramWorkerUrl = sp.getString("telegramWorkerUrl", "") ?: ""
+        telegramWorkerUrl = sp.getString("telegramWorkerUrl", TelegramBackup.WORKER_URL)?.takeIf { it.isNotBlank() } ?: TelegramBackup.WORKER_URL
         telegramLinked = sp.getBoolean("telegramLinked", false)
         telegramStatus = sp.getString("telegramStatus", "") ?: ""
         restoreDone = sp.getBoolean("restoreDone", false)
