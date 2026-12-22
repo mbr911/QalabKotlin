@@ -2008,7 +2008,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
 
                 if (!prefs.telegramLinked) {
                     Button(
-                        enabled = !telegramBusy && SecureBackup.isConfigured(ctx),
+                        enabled = !telegramBusy,
                         onClick = { telegramPasswordForRestore = false; showTelegramPasswordDialog = true },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("ربط Telegram") }
