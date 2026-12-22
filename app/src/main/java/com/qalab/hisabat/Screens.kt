@@ -193,6 +193,12 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                         Stat("تكلفة اللوادر", fmtc(cost), Modifier.weight(1f))
                         Stat("صافي الأرباح", fmtc(net), Modifier.weight(1f), if (net < 0) badColor() else goodColor())
                     }
+                    Text(
+                        "صافي الربح = إجمالي المبيعات − تكلفة اللوادر − مصاريف التشغيل",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
                 }
                 if (prefs.autoBackup && prefs.cloudStatus.startsWith("⚠")) {
                     item {
@@ -223,7 +229,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("الزبائن (المستحقات)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Text("مستحق من الزبائن", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = goodColor())
                                     }
                                     Spacer(Modifier.height(4.dp))
@@ -238,7 +244,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("اللوادر (المطالبات)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        Text("مستحق للوادر", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, Modifier.size(10.dp), tint = badColor())
                                     }
                                     Spacer(Modifier.height(4.dp))
@@ -282,7 +288,6 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SectionHeader(Icons.Filled.Notifications, "غير مكتملة", "${d.orders.size}", badColor())
                         Button(
                             onClick = { editingOrder = "" },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
@@ -291,6 +296,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             Spacer(Modifier.width(4.dp))
                             Text("شحنة")
                         }
+                        SectionHeader(Icons.Filled.Notifications, "غير مكتملة", "${d.orders.size}", badColor())
                     }
                 }
 
@@ -362,7 +368,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.ListAlt, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("السابقة (${d.trips.size})")
+                                Text("شحنات سابقة (${d.trips.size})")
                             }
                             OutlinedButton(
                                 onClick = { showTrash = true },
@@ -829,6 +835,11 @@ fun OrderCard(repo: Repo, o: Order, prefs: Prefs) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    formatDateWithDay(o.ts.take(10)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (custPhone.isNotBlank()) {
                 IconButton(onClick = {
@@ -1121,7 +1132,7 @@ fun RecordsScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                             ) {
                                 Icon(icons[i], t, tint = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant)
                                 AnimatedVisibility(
-                                    visible = on && !iconsOnly,
+                                    visible = !iconsOnly,
                                     enter = expandHorizontally(animationSpec = tween(150)) + fadeIn(animationSpec = tween(150)),
                                     exit = shrinkHorizontally(animationSpec = tween(150)) + fadeOut(animationSpec = tween(150))
                                 ) {
@@ -1179,8 +1190,23 @@ fun PartyList(repo: Repo, prefs: Prefs, kind: String) {
     val isLoader = kind == "loader"
     var editing by remember(kind) { mutableStateOf<String?>(null) }   // "" = new, otherwise edit ID
     var stmtFor by remember(kind) { mutableStateOf<String?>(null) }
+    var query by remember(kind) { mutableStateOf("") }
+    val collator = remember { java.text.Collator.getInstance(java.util.Locale("ar")) }
+    val q = query.trim()
+    val parties = (if (isLoader) d.loaders.map { Triple(it.id, it.name, it.phone) }
+                   else d.customers.map { Triple(it.id, it.name, it.phone) })
+        .filter { q.isEmpty() || it.second.contains(q, ignoreCase = true) || it.third.contains(q) }
+        .sortedWith { a, b -> collator.compare(a.second, b.second) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("بحث بالاسم أو الهاتف") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
         // Keep the add action in the fixed header, outside the scrolling records.
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
             Button(
@@ -1198,14 +1224,8 @@ fun PartyList(repo: Repo, prefs: Prefs, kind: String) {
             contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (isLoader) {
-                items(d.loaders, key = { it.id }) { x ->
-                    PartyCard(repo, kind, x.id, x.name, x.phone, { editing = x.id }, { stmtFor = x.id })
-                }
-            } else {
-                items(d.customers, key = { it.id }) { x ->
-                    PartyCard(repo, kind, x.id, x.name, x.phone, { editing = x.id }, { stmtFor = x.id })
-                }
+            items(parties, key = { it.first }) { x ->
+                PartyCard(repo, kind, x.first, x.second, x.third, { editing = x.first }, { stmtFor = x.first })
             }
         }
     }
@@ -1233,7 +1253,7 @@ fun PartyCard(
         }
         KV(if (isLoader) "مستحقاتهم" else "المطلوب منه", fmtc(due))
         KV(if (isLoader) "المدفوع" else "المستلم", fmtc(paid))
-        KV("الباقي", fmtc(rem), if (rem > 0) badColor() else goodColor())
+        KV("الباقي", if (rem == 0.0) "مسدّد" else fmtFullc(rem), if (rem > 0) badColor() else goodColor())
     }
 }
 
@@ -1349,7 +1369,8 @@ fun ProfitCalcDialog(repo: Repo, onDismiss: () -> Unit) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(Modifier.weight(1f)) {
                                         OutlinedTextField(
-                                            value = if (startDate.isBlank()) "من تاريخ" else startDate,
+                                            value = startDate,
+                                            placeholder = { Text("اختر التاريخ") },
                                             onValueChange = {},
                                             readOnly = true,
                                             modifier = Modifier.fillMaxWidth(),
@@ -1360,7 +1381,8 @@ fun ProfitCalcDialog(repo: Repo, onDismiss: () -> Unit) {
                                     }
                                     Box(Modifier.weight(1f)) {
                                         OutlinedTextField(
-                                            value = if (endDate.isBlank()) "إلى تاريخ" else endDate,
+                                            value = endDate,
+                                            placeholder = { Text("اختر التاريخ") },
                                             onValueChange = {},
                                             readOnly = true,
                                             modifier = Modifier.fillMaxWidth(),
@@ -1840,11 +1862,18 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 onLogout = { AppState.loggedIn = false }
                     )
                 }
-        
                 item {
-            UpdateSettingsCard()
-        }
-
+                    SettingsSection("الأمان وقفل التطبيق", "security", expandedSection, onToggle = { expandedSection = if (expandedSection == "security") "" else "security" }) {
+                        if (can) {
+                            SettingsSwitchRow("تسجيل الدخول بالبصمة", prefs.bioLogin) { prefs.updateBioLogin(it) }
+                        } else {
+                            Text("جهازك لا يدعم البصمة أو لم تُضف بصمة بعد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("يُقفل التطبيق بعد عدة محاولات فاشلة للرمز، وتزيد مدة الانتظار مع كل محاولة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+        
+        
         item {
             SettingsSection("المظهر والخط", "appearance", expandedSection, onToggle = { expandedSection = if (expandedSection == "appearance") "" else "appearance" }) {
                 listOf("system" to "حسب النظام", "light" to "فاتح", "dark" to "داكن")
@@ -2208,6 +2237,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 }
             }
         }
+        item {
+            UpdateSettingsCard()
+        }
             }
         }
     }
@@ -2323,7 +2355,8 @@ fun UpdateSettingsCard() {
 
     LaunchedEffect(Unit) {
         while (true) {
-            if (update != null && AppUpdater.isDeferred(ctx, update!!.version)) {
+            val pendingUpdate = update
+            if (pendingUpdate != null && AppUpdater.isDeferred(ctx, pendingUpdate.version)) {
                 update = null
             }
             val info = withContext(Dispatchers.IO) {
@@ -2420,7 +2453,7 @@ fun UpdateSettingsCard() {
                         toast(ctx, "اسمح لقلاب بتثبيت التطبيقات، وبعدها ارجع واضغط تثبيت التحديث")
                     } else {
                         try {
-                            AppUpdater.installDownloaded(ctx, downloadedFilePath!!)
+                            downloadedFilePath?.let { AppUpdater.installDownloaded(ctx, it) }
                         } catch (e: Exception) {
                             toast(ctx, "تعذر فتح ملف التحديث: ${e.message}")
                         }
@@ -2437,16 +2470,16 @@ fun UpdateSettingsCard() {
                 onClick = { update?.let { beginDownload(it) } ?: checkUpdate() },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("إعادة محاولة التنزيل") }
-        } else if (update != null && !AppUpdater.isDeferred(ctx, update!!.version)) {
-            Text("الجديد في الإصدار ${update!!.version}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        } else if (update?.let { !AppUpdater.isDeferred(ctx, it.version) } == true) {
+            Text("الجديد في الإصدار ${update?.version.orEmpty()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
-                update!!.notes.ifBlank { "تحسينات وإصلاحات عامة." }.take(1000),
+                update?.notes.orEmpty().ifBlank { "تحسينات وإصلاحات عامة." }.take(1000),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { beginDownload(update!!) },
+                    onClick = { update?.let { beginDownload(it) } },
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Filled.Download, null)
@@ -2455,7 +2488,7 @@ fun UpdateSettingsCard() {
                 }
                 OutlinedButton(
                     onClick = {
-                        val version = update!!.version
+                        val version = update?.version.orEmpty()
                         AppUpdater.deferUpdate(ctx, version)
                         update = null
                         message = "تم تأجيل تحديث الإصدار $version"
@@ -2516,10 +2549,6 @@ fun AccountHeader(prefs: Prefs, canBio: Boolean, onEdit: () -> Unit, onLogout: (
                 Spacer(Modifier.width(6.dp))
                 Text("خروج")
             }
-        }
-        if (canBio) {
-            HorizontalDivider(Modifier.padding(vertical = 2.dp))
-            SettingsSwitchRow("تسجيل الدخول بالبصمة", prefs.bioLogin) { prefs.updateBioLogin(it) }
         }
     }
 }
@@ -2617,7 +2646,8 @@ fun ProfitCalcCard(repo: Repo) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
                     OutlinedTextField(
-                        value = if (startDate.isBlank()) "من تاريخ" else startDate,
+                        value = startDate,
+                        placeholder = { Text("اختر التاريخ") },
                         onValueChange = {},
                         readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -2628,7 +2658,8 @@ fun ProfitCalcCard(repo: Repo) {
                 }
                 Box(Modifier.weight(1f)) {
                     OutlinedTextField(
-                        value = if (endDate.isBlank()) "إلى تاريخ" else endDate,
+                        value = endDate,
+                        placeholder = { Text("اختر التاريخ") },
                         onValueChange = {},
                         readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -2689,8 +2720,9 @@ fun ProfitCalcCard(repo: Repo) {
         }
     }
 
-    if (showResultDialog && calcResult != null) {
-        val (sales, cost, expenses) = calcResult!!
+    val calcRes = calcResult
+    if (showResultDialog && calcRes != null) {
+        val (sales, cost, expenses) = calcRes
         val net = sales - cost - expenses
         AlertDialog(
             onDismissRequest = { showResultDialog = false },
@@ -2779,7 +2811,7 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
                     Column(Modifier.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("إجمالي الوقود", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(Icons.Filled.AddCircle, null, Modifier.size(16.dp), tint = badColor())
+                            Icon(Icons.Filled.AddCircle, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(fmtc(totalFuel), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = badColor())
@@ -2794,7 +2826,7 @@ fun DieselScreen(repo: Repo, onSettingsClick: () -> Unit = {}) {
                     Column(Modifier.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("مصروفات أخرى", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Icon(Icons.Filled.AddCircle, null, Modifier.size(16.dp), tint = badColor())
+                            Icon(Icons.Filled.AddCircle, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(fmtc(totalOther), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = badColor())

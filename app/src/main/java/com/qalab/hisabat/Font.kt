@@ -48,7 +48,7 @@ object AppFont {
     fun importFont(ctx: Context, uri: Uri): Boolean {
         return try {
             val tmp = File(ctx.filesDir, "font.tmp")
-            ctx.contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+            (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("تعذّر فتح الملف")).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
             if (Typeface.Builder(tmp).build() == null) {
                 tmp.delete()
                 false

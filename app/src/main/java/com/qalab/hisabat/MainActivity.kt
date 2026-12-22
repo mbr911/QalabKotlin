@@ -54,6 +54,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -207,6 +211,12 @@ fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
         LocalDensity provides Density(LocalDensity.current.density, fontScale = prefs.fontScale)
     ) {
         CloudHost(repo, prefs) { cloud ->
+            val snackbarState = remember { SnackbarHostState() }
+            LaunchedEffect(repo.undoSeq) {
+                val msg = repo.undoMessage ?: return@LaunchedEffect
+                val result = snackbarState.showSnackbar(msg, actionLabel = "تراجع", duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) repo.undoLast() else repo.clearUndo()
+            }
             when {
                 // 1) لا يوجد حساب: بوابة التسجيل
                 !prefs.registered -> RegisterScreen(prefs, act)
@@ -214,6 +224,7 @@ fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
                 !AppState.loggedIn -> LoginScreen(prefs, act)
                 else -> Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = { SnackbarHost(snackbarState) },
                     bottomBar = { NavBar(tab, { tab = it }, prefs) }
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
@@ -448,6 +459,7 @@ fun LoginScreen(prefs: Prefs, act: MainActivity) {
                     when {
                         !validEmail(email) -> err = "البريد الإلكتروني غير صحيح"
                         !email.trim().equals(prefs.ownerEmail, true) -> err = "البريد الإلكتروني غير مسجّل على هذا الجهاز"
+                        prefs.pinLockRemainingMs() > 0 -> err = "محاولات كثيرة. حاول بعد ${(prefs.pinLockRemainingMs() + 999) / 1000} ثانية"
                         code.length < 4 -> err = "اكتب رمز الدخول"
                         else -> {
                             busy = true
@@ -455,6 +467,7 @@ fun LoginScreen(prefs: Prefs, act: MainActivity) {
                             scope.launch {
                                 val ok = prefs.checkCodeAsync(code)
                                 busy = false
+                                if (ok) prefs.onPinOk() else prefs.onPinFailed()
                                 if (ok) loginOk() else {
                                     err = "رمز الدخول غير صحيح"
                                     code = ""

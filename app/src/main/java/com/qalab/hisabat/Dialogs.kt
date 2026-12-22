@@ -272,7 +272,8 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                 ) {
                     Box(Modifier.weight(1f)) {
                         OutlinedTextField(
-                            value = if (fromDate.isBlank()) "من تاريخ" else fromDate,
+                            value = fromDate,
+                            placeholder = { Text("اختر التاريخ") },
                             onValueChange = {},
                             readOnly = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -284,7 +285,8 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                     }
                     Box(Modifier.weight(1f)) {
                         OutlinedTextField(
-                            value = if (toDate.isBlank()) "إلى تاريخ" else toDate,
+                            value = toDate,
+                            placeholder = { Text("اختر التاريخ") },
                             onValueChange = {},
                             readOnly = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -310,8 +312,15 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Stat(if (isLoader) "المستحقات" else "المطلوب", fmtc(due), Modifier.weight(1f))
                             Stat(if (isLoader) "المدفوع" else "المستلم", fmtc(paid), Modifier.weight(1f))
-                            Stat("الباقي", fmtc(rem), Modifier.weight(1f), if (rem > 0) badColor() else goodColor())
+                            Stat("الباقي", if (rem == 0.0) "مسدّد" else fmtFullc(rem), Modifier.weight(1f), if (rem > 0) badColor() else goodColor())
                         }
+                    }
+                    item {
+                        Text(
+                            "الأحمر: إضافة مستحقات، الأخضر: دفعات. القائمة من الأقدم للأحدث لحساب الرصيد التراكمي.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     if (isLoader) {
                         item {
@@ -335,13 +344,13 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(formatTsWithDay(e.ts, prefs.showTimeInCards), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    "\u200E" + (if (e.debit > 0) "+" + fmtc(e.debit) else "-" + fmtc(e.credit)),
+                                    "\u200E" + (if (e.debit > 0) "+" + fmtFullc(e.debit) else "-" + fmtFullc(e.credit)),
                                     color = if (e.debit > 0) plusColor else goodColor(), fontWeight = FontWeight.Bold
                                 )
                             }
                             Text(e.text, style = MaterialTheme.typography.bodyMedium)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("الرصيد ${fmtc(e.balance)}", style = MaterialTheme.typography.labelMedium)
+                                Text("الرصيد ${fmtFullc(e.balance)}", style = MaterialTheme.typography.labelMedium)
                                 val tid = e.tripId
                                 val pid = e.payId
                                 val adjId = e.adjId
@@ -357,6 +366,7 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                                                 }
                                                 Spacer(Modifier.width(4.dp))
                                             }
+                                            Spacer(Modifier.width(12.dp))
                                             IconDelBtn {
                                                 repo.edit { l ->
                                                     val tObj = l.trips.firstOrNull { it.id == tid }
@@ -392,6 +402,7 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                                                 }
                                                 Spacer(Modifier.width(4.dp))
                                             }
+                                            Spacer(Modifier.width(12.dp))
                                             IconDelBtn {
                                                 repo.edit { l ->
                                                     val pr = l.pays.firstOrNull { it.id == pid }
@@ -423,6 +434,7 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                                                 }
                                                 Spacer(Modifier.width(4.dp))
                                             }
+                                            Spacer(Modifier.width(12.dp))
                                             IconDelBtn { repo.edit { l -> l.copy(adjustments = l.adjustments.filter { it.id != adjId }) } }
                                         }
                                         if (showEditAdj && adj != null) {
@@ -453,6 +465,7 @@ fun StatementDialog(repo: Repo, prefs: Prefs, kind: String, who: String, onClose
                                                 }
                                                 Spacer(Modifier.width(4.dp))
                                             }
+                                            Spacer(Modifier.width(12.dp))
                                             IconDelBtn {
                                                 repo.edit { l ->
                                                     val pr = l.pays.firstOrNull { it.id == pid }

@@ -159,6 +159,24 @@ class Prefs(ctx: Context) {
     fun updateIconsOnly(v: Boolean) { iconsOnly = v; sp.edit().putBoolean("iconsOnly", v).apply() }
     fun updateBioLogin(v: Boolean) { bioLogin = v; sp.edit().putBoolean("bioLogin", v).apply() }
 
+    /** حد المحاولات: بعد 5 محاولات فاشلة يُقفل الدخول لمدة تتصاعد مع كل فشل */
+    fun pinLockRemainingMs(): Long = maxOf(0L, sp.getLong("pinLockUntil", 0L) - System.currentTimeMillis())
+
+    fun onPinFailed() {
+        val n = sp.getInt("pinFails", 0) + 1
+        val wait = when {
+            n < 5 -> 0L
+            n < 8 -> 30_000L
+            n < 12 -> 5 * 60_000L
+            else -> 60 * 60_000L
+        }
+        sp.edit().putInt("pinFails", n).putLong("pinLockUntil", System.currentTimeMillis() + wait).apply()
+    }
+
+    fun onPinOk() {
+        sp.edit().putInt("pinFails", 0).putLong("pinLockUntil", 0L).apply()
+    }
+
     private fun pbkdf2(p: String, saltBytes: ByteArray, iter: Int): String {
         val spec = PBEKeySpec(p.toCharArray(), saltBytes, iter, 256)
         val skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")

@@ -125,7 +125,11 @@ fun fmt(n: Double): String {
             val s = if (v % 1.0 == 0.0 || (v * 10) % 1.0 == 0.0) String.format(Locale.US, "%.1f", v).removeSuffix(".0") else String.format(Locale.US, "%.2f", v)
             sign + s + " ألف"
         }
-        else -> String.format(Locale.US, "%,.0f", n)
+        else -> {
+            val r = Math.round(n * 100) / 100.0
+            if (r % 1.0 == 0.0) String.format(Locale.US, "%,.0f", r)
+            else String.format(Locale.US, "%,.2f", r).trimEnd('0')
+        }
     }
 }
 
@@ -134,6 +138,8 @@ var moneyCurrency: String = ""
 fun updateMoneyCurrency(c: String) { moneyCurrency = c.trim() }
 /** مبلغ + مسافة + اسم العملة إن وُجد */
 fun fmtc(n: Double): String = fmt(n) + (if (moneyCurrency.isEmpty()) "" else " " + moneyCurrency)
+/** مبلغ كامل بدون اختصار (للكشوف والنصوص) */
+fun fmtFullc(n: Double): String = fmtFull(n) + (if (moneyCurrency.isEmpty()) "" else " " + moneyCurrency)
 fun numStr(n: Double): String = if (n % 1.0 == 0.0) n.toLong().toString() else n.toString()
 fun normTs(s: String): String {
     val t = s.trim().replace(' ', 'T')
@@ -212,10 +218,10 @@ fun Ledger.statementText(kind: String, who: String): String {
     val name = if (kind == "loader") loaderName(who) else customerName(who)
     val sb = StringBuilder("كشف حساب: $name\nبتاريخ: ${nowStr().replace('T', ' ')}\n")
     statement(kind, who).forEach {
-        val amt = if (it.debit > 0) "+" + fmtc(it.debit) else "-" + fmtc(it.credit)
-        sb.append("\n${it.ts.replace('T', ' ')} | ${it.text} | $amt | الرصيد ${fmtc(it.balance)}")
+        val amt = if (it.debit > 0) "+" + fmtFullc(it.debit) else "-" + fmtFullc(it.credit)
+        sb.append("\n${it.ts.replace('T', ' ')} | ${it.text} | $amt | الرصيد ${fmtFullc(it.balance)}")
     }
-    sb.append("\n\nالباقي: ${fmtc(due(kind, who) - paid(kind, who))}")
+    sb.append("\n\nالباقي: ${fmtFullc(due(kind, who) - paid(kind, who))}")
     return sb.toString()
 }
 
@@ -343,11 +349,43 @@ class Repo(private val ctx: Context) {
         saver.execute { pruneOrphanImages(data) }
     }
 
+    /** رسالة التراجع بعد أي حذف، ومعرّف يتغيّر مع كل حذف ليُعاد عرض الرسالة */
+    var undoMessage by mutableStateOf<String?>(null)
+        private set
+    var undoSeq by mutableStateOf(0)
+        private set
+    private var undoSnapshot: Ledger? = null
+
     fun edit(f: (Ledger) -> Ledger) {
-        val next = f(data)
+        val prev = data
+        val next = f(prev)
+        if (prev.lostItemsIn(next)) {
+            undoSnapshot = prev
+            undoMessage = "تم الحذف"
+            undoSeq++
+        }
         data = next
         saver.execute { writeLedger(next) }
     }
+
+    fun undoLast() {
+        val s = undoSnapshot ?: return
+        undoSnapshot = null
+        undoMessage = null
+        data = s
+        saver.execute { writeLedger(s) }
+    }
+
+    fun clearUndo() {
+        undoSnapshot = null
+        undoMessage = null
+    }
+
+    private fun Ledger.lostItemsIn(next: Ledger): Boolean =
+        loaders.size > next.loaders.size || customers.size > next.customers.size ||
+        products.size > next.products.size || trips.size > next.trips.size ||
+        orders.size > next.orders.size || pays.size > next.pays.size ||
+        diesel.size > next.diesel.size || adjustments.size > next.adjustments.size
 
     /** حفظ عاجل ومتزامن (عند خروج التطبيق) لضمان عدم فقدان آخر تعديل */
     fun flush() {
@@ -379,7 +417,7 @@ class Repo(private val ctx: Context) {
     /** يصغّر الصورة ويحفظها ويرجّع المعرّف */
     fun saveImage(uri: Uri): String? {
         return try {
-            val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+            val bytes = (ctx.contentResolver.openInputStream(uri) ?: throw java.io.IOException("تعذّر فتح الملف")).use { it.readBytes() }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             var sample = 1
@@ -428,8 +466,8 @@ class Repo(private val ctx: Context) {
                 put(MediaStore.Downloads.MIME_TYPE, "application/json")
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             }
-            val u = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
-            ctx.contentResolver.openOutputStream(u)!!.use { it.write(bytes) }
+            val u = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw java.io.IOException("تعذّر إنشاء الملف")
+            (ctx.contentResolver.openOutputStream(u) ?: throw java.io.IOException("تعذّر الكتابة")).use { it.write(bytes) }
         } else {
             val d = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             d.mkdirs()

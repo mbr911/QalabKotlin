@@ -34,6 +34,9 @@ class AppUpdateWorker(
         val fileName = inputData.getString(KEY_FILE_NAME) ?: "qalab-update.apk"
         val version = inputData.getString(KEY_VERSION) ?: ""
         val expectedSha256 = inputData.getString(KEY_SHA256).orEmpty()
+        if (expectedSha256.isBlank()) {
+            return@withContext Result.failure(workDataOf(KEY_ERROR to "لا يوجد بصمة SHA-256 للتحقق من التحديث، تم إلغاء التثبيت"))
+        }
         val safeFileName = File(fileName).name
         val directory = File(applicationContext.filesDir, "updates").apply { mkdirs() }
         val partFile = File(directory, "$safeFileName.part")
@@ -118,7 +121,7 @@ class AppUpdateWorker(
                         KEY_ERROR to "نسخة ملف التحديث لا تطابق الإصدار المطلوب. المطلوب " + version + "، والملف يحتوي " + apkVersion.ifBlank { "نسخة غير معروفة" } + "."
                     ))
                 }
-                if (expectedSha256.isNotBlank()) {
+                run {
                     val digest = MessageDigest.getInstance("SHA-256")
                     partFile.inputStream().use { input ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)

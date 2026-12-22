@@ -158,7 +158,7 @@ object SecureBackup {
             cachedKey(ctx) ?: throw IllegalStateException("مفتاح هذا الجهاز غير متاح؛ أدخل كلمة مرور النسخ")
         } else {
             require(usingPassword) { "أدخل كلمة مرور النسخ الاحتياطي" }
-            derive(password!!, salt, iterations)
+            derive(password.orEmpty(), salt, iterations)
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))

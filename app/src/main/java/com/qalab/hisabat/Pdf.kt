@@ -33,6 +33,11 @@ private class PdfBuilder(val ctx: Context, val prefs: Prefs, val base: Float, va
     lateinit var cv: Canvas
     var y = 0f
     var no = 0
+    /** عدد الصفحات الكلي (يُعرف بعد مرور أول) */
+    var totalPages = 0
+    private val appVersion: String by lazy {
+        try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.0" } catch (_: Exception) { "1.0" }
+    }
     var tableHeader: (() -> Unit)? = null
     private val face: Typeface? = try {
         Typeface.createFromAsset(ctx.assets, "fonts/taybah.ttf")
@@ -61,7 +66,8 @@ private class PdfBuilder(val ctx: Context, val prefs: Prefs, val base: Float, va
         lp.color = 0xFFE3E3E3.toInt()
         lp.strokeWidth = 0.6f
         cv.drawLine(PM.toFloat(), (PH - 54).toFloat(), (PW - PM).toFloat(), (PH - 54).toFloat(), lp)
-        val foot = (if (prefs.stFooter.isNotBlank()) prefs.stFooter.trim() + "   •   " else "") + "صفحة $no"
+        val foot = (if (prefs.stFooter.isNotBlank()) prefs.stFooter.trim() + "   •   " else "") +
+            "صفحة $no" + (if (totalPages > 0) " من $totalPages" else "") + "   •   الإصدار $appVersion"
         val lay = layout(foot, CW, 9f, false, 0xFF777777.toInt(), true)
         cv.save(); cv.translate(PM.toFloat(), (PH - 50).toFloat()); lay.draw(cv); cv.restore()
         pdf.finishPage(p)
@@ -143,8 +149,8 @@ object StatementPdf {
         return Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true)
     }
 
-    /** يبني كشف الحساب PDF ويرجّع الملف (في مجلد الكاش) */
-    fun build(ctx: Context, repo: Repo, d: Ledger, prefs: Prefs, kind: String, who: String, fromDate: String = "", toDate: String = ""): File {
+    private fun render(ctx: Context, repo: Repo, d: Ledger, prefs: Prefs, kind: String, who: String,
+                       fromDate: String, toDate: String, totalPages: Int): PdfBuilder {
         val isLoader = kind == "loader"
         val name = if (isLoader) d.loaderName(who) else d.customerName(who)
         val phone = (if (isLoader) d.loaders.firstOrNull { it.id == who }?.phone else d.customers.firstOrNull { it.id == who }?.phone) ?: ""
@@ -167,17 +173,13 @@ object StatementPdf {
         }
 
         val b = PdfBuilder(ctx, prefs, base, acc)
+        b.totalPages = totalPages
         b.newPage()
 
         // ===== بطاقة بيانات الطرف (الشعار، العنوان، البيانات، رقم الإصدار) =====
         val logoBmp = try {
             loadTransparentLogoBitmap(ctx, 400, 400)
         } catch (_: Exception) { null }
-
-        val versionName = try {
-            val pInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-            pInfo.versionName ?: "1.0"
-        } catch (_: Exception) { "1.0" }
 
         val cardPadX = 14f      // هامش داخلي أفقي للنص عن إطار البطاقة
         val cardPadY = 12f      // هامش داخلي علوي/سفلي متساوٍ للبطاقة
@@ -196,12 +198,11 @@ object StatementPdf {
             textLines.add(b.layout(dateLabel, rightTextW, base - 1.5f, false, 0xFF222222.toInt()))
         }
 
-        val versionLayout = b.layout("رقم الإصدار: $versionName", 100, base - 3f, false, 0xFF444444.toInt(), true)
 
         val infoTextH = textLines.sumOf { it.height } + 3 * (textLines.size - 1)
         val logoDisplayH = 44f
         val logoX = PM.toFloat() + 16f
-        val leftH = logoDisplayH + 2f + versionLayout.height
+        val leftH = logoDisplayH
         // صف واحد: البيانات والشعار وعلى نفس السطور، والعنوان والاسم في منتصف الصفحة تماماً
         val rowTop = b.y + cardPadY
         val titleLayout = b.layout("كشف حساب", CW, base + 8f, true, acc, true)
@@ -222,14 +223,11 @@ object StatementPdf {
         cardStroke.color = 0xFFCCCCCC.toInt()
         b.cv.drawRoundRect(cardRect, 10f, 10f, cardStroke)
 
-        // الشعار ورقم الإصدار على اليسار
+        // الشعار على اليسار
         if (logoBmp != null) {
             val logoDest = RectF(logoX, rowTop, logoX + logoDisplayH, rowTop + logoDisplayH)
             b.cv.drawBitmap(logoBmp, null, logoDest, imgPaint)
         }
-        val vX = logoX + (logoDisplayH - versionLayout.width) / 2f
-        val vY = rowTop + logoDisplayH + 2f
-        b.cv.save(); b.cv.translate(vX, vY); versionLayout.draw(b.cv); b.cv.restore()
 
         // "كشف حساب" ثم اسم صاحب الشاحنة في منتصف الصفحة أفقياً، على نفس سطور البيانات والشعار
         b.cv.save(); b.cv.translate(PM.toFloat(), rowTop); titleLayout.draw(b.cv); b.cv.restore()
@@ -315,7 +313,7 @@ object StatementPdf {
                 if (e.debit > 0) fmtFull(e.debit) else "",
                 if (e.credit > 0) fmtFull(e.credit) else ""
             )
-            if (showBal) cells.add(if (e.balance >= 0) fmtFull(e.balance) else fmtFull(-e.balance) + " (زيادة)")
+            if (showBal) cells.add(if (e.balance == 0.0) "مسدّد" else if (e.balance > 0) fmtFull(e.balance) else fmtFull(-e.balance) + " (زيادة)")
             b.row(cells, cols, false, if (prefs.stStriped && i % 2 == 1) 0xFFF3F3F3.toInt() else null, dark)
         }
         b.y += 4f
@@ -349,7 +347,7 @@ object StatementPdf {
                 val tileFill = Paint(Paint.ANTI_ALIAS_FLAG)
                 tileFill.color = 0xFFFAFAFA.toInt()
                 withImg.chunked(n).forEach { chunk ->
-                    val bmps = chunk.map { e -> repo.loadBitmap(e.img!!)?.let { shrink(it, (cellW * 3).toInt()) } }
+                    val bmps = chunk.map { e -> repo.loadBitmap(e.img.orEmpty())?.let { shrink(it, (cellW * 3).toInt()) } }
                     val caps = chunk.map { e ->
                         val amtVal = if (e.debit > 0) e.debit else e.credit
                         b.layout(formatDateWithDay(e.ts.take(10)) + "\n" + fmtFull(amtVal) + cur, cellW.toInt(), base - 1, false, dark, true)
@@ -379,7 +377,16 @@ object StatementPdf {
         }
 
         b.finish()
+        return b
+    }
 
+    /** يبني كشف الحساب PDF ويرجّع الملف: مرور أول لعدّ الصفحات ثم رسم نهائي يكتب "من N" */
+    fun build(ctx: Context, repo: Repo, d: Ledger, prefs: Prefs, kind: String, who: String, fromDate: String = "", toDate: String = ""): File {
+        val counter = render(ctx, repo, d, prefs, kind, who, fromDate, toDate, 0)
+        val pages = counter.no
+        counter.pdf.close()
+        val b = render(ctx, repo, d, prefs, kind, who, fromDate, toDate, pages)
+        val name = if (kind == "loader") d.loaderName(who) else d.customerName(who)
         val dir = File(ctx.cacheDir, "pdf").apply { mkdirs() }
         dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > 86_400_000L) it.delete() }
         val fname = "statement_" + name.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_") + "_" + nowStr().take(10) + ".pdf"

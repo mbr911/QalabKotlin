@@ -109,7 +109,8 @@ fun formatDateWithDay(dateStr: String): String {
     val datePart = dateStr.trim().take(10)
     if (datePart.isBlank()) return ""
     val day = dayOfWeekName(datePart)
-    return if (day.isNotBlank()) "$day $datePart" else dateStr
+    val dmy = datePart.split("-").let { if (it.size == 3) "${it[2]}-${it[1]}-${it[0]}" else datePart }
+    return if (day.isNotBlank()) "$day $dmy" else dmy
 }
 
 fun formatTsWithDay(ts: String, showTime: Boolean = true): String {
@@ -232,7 +233,11 @@ fun PinField(label: String, value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-fun Pick(label: String, options: List<Pair<String, String>>, value: String, onChange: (String) -> Unit) {
+fun Pick(label: String, optionsIn: List<Pair<String, String>>, value: String, onChange: (String) -> Unit) {
+    val options = remember(optionsIn) {
+        val collator = java.text.Collator.getInstance(java.util.Locale("ar"))
+        optionsIn.sortedWith { a, b -> collator.compare(a.second, b.second) }
+    }
     var open by remember { mutableStateOf(false) }
     val text = options.firstOrNull { it.first == value }?.second ?: ""
     Box {
@@ -304,7 +309,7 @@ fun ImageDialog(repo: Repo, id: String, onClose: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             when {
-                bmp != null -> Image(bmp!!.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
+                bmp != null -> bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
                 !loaded -> CircularProgressIndicator(color = Color.White)
                 else -> Text("الصورة غير موجودة", color = Color.White)
             }

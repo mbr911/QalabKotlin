@@ -66,7 +66,7 @@ object CloudBackup {
         if (r.hasResolution() || r.accessToken.isNullOrBlank()) {
             throw DriveAuthorizationRequiredException()
         }
-        return r.accessToken!!
+        return r.accessToken ?: throw java.io.IOException("لم يُرجع Google رمز الوصول")
     }
 
     private fun call(method: String, url: String, token: String, body: ByteArray? = null, ctype: String? = null): ByteArray {
@@ -180,7 +180,7 @@ object LocalBackup {
                 }
             }
             val doc = DocumentsContract.createDocument(resolver, parent, "application/json", name) ?: return false
-            resolver.openOutputStream(doc)!!.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            (resolver.openOutputStream(doc) ?: throw java.io.IOException("تعذّر الكتابة")).use { it.write(json.toByteArray(Charsets.UTF_8)) }
             true
         } catch (e: Exception) { false }
     }
