@@ -2046,7 +2046,6 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                                 }
                                             }
                                             if (telegramPasswordForRestore) {
-                                                telegramPassword = ""
                                                 showTelegramPasswordDialog = false
                                                 prefs.updateTelegramStatus("تم تجهيز كلمة المرور. اضغط استعادة من Telegram.")
                                             } else {
@@ -2134,7 +2133,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     ) { Text("نسخ الآن") }
                 }
 
-                if (SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) == null) {
+                if (!SecureBackup.hasCachedKey(ctx)) {
                     TextButton(onClick = { telegramPasswordForRestore = true; showTelegramPasswordDialog = true }) {
                         Text("إدخال كلمة مرور النسخة للاستعادة على هذا الجهاز")
                     }
