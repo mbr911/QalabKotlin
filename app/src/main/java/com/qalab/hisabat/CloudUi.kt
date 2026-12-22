@@ -154,6 +154,12 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             if (on && !SecureBackup.isConfigured(ctx)) {
                 passwordMode = "setup"
                 prefs.setStatus("اضبط كلمة مرور النسخ أولاً، وبعدها فعّل النسخ التلقائي")
+            } else if (on && !SecureBackup.hasCachedKey(ctx)) {
+                prefs.setStatus("استعد مفتاح النسخ بكلمة المرور الأصلية قبل تفعيل النسخ التلقائي")
+            } else if (on && prefs.telegramLinked && !prefs.cloudLinked) {
+                prefs.updateAutoBackup(true)
+                AutoBackup.schedule(ctx, prefs, afterRun = false, replace = true)
+                prefs.setStatus("✓ النسخ اليومي إلى Telegram مفعّل — الساعة 9 صباحاً")
             } else if (on) {
                 startAuth("auto")
             } else {
