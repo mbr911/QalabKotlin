@@ -198,7 +198,7 @@ object AutoBackup {
             cancel(ctx)
             return
         }
-        if (!p.autoBackup || !p.cloudLinked) { cancel(ctx); return }
+        if (!p.autoBackup || (!p.cloudLinked && !p.telegramLinked)) { cancel(ctx); return }
         val now = java.time.LocalDateTime.now()
         var t = now.withHour(HOUR).withMinute(MINUTE).withSecond(0).withNano(0)
         if (afterRun || !t.isAfter(now)) t = t.plusDays(1)
@@ -230,26 +230,27 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             if (p.cloudLinked) {
                 val t = withContext(Dispatchers.IO) { CloudBackup.silentToken(app) }
                 if (t == null) {
-                    p.setStatus("⚠ لازم تفعيل النسخ التلقائي من جديد (افتح الإعدادات)")
+                    p.setStatus("⚠ تعذّر الوصول إلى Google Drive؛ راجع إعداداته")
+                    retry = true
                 } else {
                     val m = withContext(Dispatchers.IO) { CloudBackup.backup(app, repo, t) }
                     p.setStatus(m)
                 }
             }
-            if (p.telegramLinked && p.telegramWorkerUrl.isNotBlank()) {
+            if (p.telegramLinked) {
                 val telegramToken = SecureBackup.cachedTelegramAuthToken(app, p.ownerEmail)
                 if (telegramToken == null) {
                     p.updateTelegramStatus("⚠ أعد ربط تيليجرام من الإعدادات")
                 } else {
                     val result = withContext(Dispatchers.IO) {
-                        if (repo.data.isEmpty() && TelegramBackup.hasBackup(p.telegramWorkerUrl, p.ownerEmail, telegramToken)) {
+                        if (repo.data.isEmpty() && TelegramBackup.hasBackup(TelegramBackup.WORKER_URL, p.ownerEmail, telegramToken)) {
                             "⚠ تخطّينا نسخة Telegram: بيانات الجهاز فاضية وفي نسخة سابقة محفوظة"
                         } else {
                             val payload = CloudBackup.encryptedPayload(app, repo)
                             if (payload.size > 20_000_000) {
                                 "⚠ نسخة تيليجرام تخطّت 20 MB؛ تجاوزنا الرفع لأن الاستعادة عبر Bot API محدودة بالحجم ده"
                             } else {
-                                TelegramBackup.upload(p.telegramWorkerUrl, p.ownerEmail, telegramToken, payload)
+                                TelegramBackup.upload(TelegramBackup.WORKER_URL, p.ownerEmail, telegramToken, payload)
                             }
                         }
                     }
