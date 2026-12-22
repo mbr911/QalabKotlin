@@ -33,6 +33,8 @@ import java.util.zip.GZIPOutputStream
 fun Ledger.isEmpty(): Boolean =
     loaders.isEmpty() && customers.isEmpty() && products.isEmpty() && trips.isEmpty() && pays.isEmpty() && diesel.isEmpty()
 
+class DriveAuthorizationRequiredException : IOException("Google Drive authorization required")
+
 /** نسخ احتياطي في قوقل درايف (مجلد التطبيق الخاص appDataFolder) عبر Drive REST */
 object CloudBackup {
     private const val API = "https://www.googleapis.com"
@@ -54,9 +56,12 @@ object CloudBackup {
 
 
     /** توكن بدون واجهة (لو الحساب مربوط من قبل). يرجّع null لو لازم المستخدم يوافق من جديد */
-    fun silentToken(ctx: Context): String? {
+    fun silentToken(ctx: Context): String {
         val r = Tasks.await(Identity.getAuthorizationClient(ctx).authorize(request()), 30, TimeUnit.SECONDS)
-        return if (r.hasResolution()) null else r.accessToken
+        if (r.hasResolution() || r.accessToken.isNullOrBlank()) {
+            throw DriveAuthorizationRequiredException()
+        }
+        return r.accessToken!!
     }
 
     private fun call(method: String, url: String, token: String, body: ByteArray? = null, ctype: String? = null): ByteArray {
@@ -74,6 +79,9 @@ object CloudBackup {
         val code = c.responseCode
         val stream = if (code in 200..299) c.inputStream else c.errorStream
         val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+        if (code == 401 || (code == 403 && bytes.toString(Charsets.UTF_8).let { it.contains("authError", true) || it.contains("insufficientPermissions", true) })) {
+            throw DriveAuthorizationRequiredException()
+        }
         if (code !in 200..299) throw IOException("Drive $code " + bytes.toString(Charsets.UTF_8).take(160))
         return bytes
     }
@@ -226,18 +234,25 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
         val repo = Repo(app)
         var retry = false
-        try {
-            if (p.cloudLinked) {
-                val t = withContext(Dispatchers.IO) { CloudBackup.silentToken(app) }
-                if (t == null) {
-                    p.setStatus("⚠ تعذّر الوصول إلى Google Drive؛ راجع إعداداته")
-                    retry = true
-                } else {
-                    val m = withContext(Dispatchers.IO) { CloudBackup.backup(app, repo, t) }
-                    p.setStatus(m)
-                }
+        var googleNeedsReauth = false
+
+        if (p.cloudLinked) {
+            try {
+                val token = withContext(Dispatchers.IO) { CloudBackup.silentToken(app) }
+                val message = withContext(Dispatchers.IO) { CloudBackup.backup(app, repo, token) }
+                p.setStatus(message)
+            } catch (e: DriveAuthorizationRequiredException) {
+                googleNeedsReauth = true
+                p.setStatus("⚠ GOOGLE_REAUTH_REQUIRED: صلاحية Google Drive انتهت. افتح إعدادات النسخ واضغط إعادة ربط Google Drive.")
+            } catch (e: Exception) {
+                p.setStatus("⚠ فشل نسخ Google Drive: " + (e.message ?: "تحقق من الاتصال"))
+                retry = true
             }
-            if (p.telegramLinked) {
+        }
+
+        // Google authorization failures must not prevent the independent Telegram backup.
+        if (p.telegramLinked) {
+            try {
                 val telegramToken = SecureBackup.cachedTelegramAuthToken(app, p.ownerEmail)
                 if (telegramToken == null) {
                     p.updateTelegramStatus("⚠ أعد ربط تيليجرام من الإعدادات")
@@ -256,14 +271,16 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                     }
                     p.updateTelegramStatus(result)
                 }
+            } catch (e: Exception) {
+                p.updateTelegramStatus("⚠ فشل نسخ Telegram: " + (e.message ?: "تحقق من الاتصال"))
+                retry = true
             }
-        } catch (e: Exception) {
-            // غالباً انقطاع إنترنت أثناء الرفع: WorkManager سيعيد المحاولة تلقائياً
-            p.setStatus("⚠ فشل النسخ السحابي: " + (e.message ?: "تحقق من الاتصال"))
-            retry = true
         }
+
         if (retry) return Result.retry()
-        // نقرأ الإعدادات من جديد حتى لو أوقف المستخدم النسخ أثناء تنفيذ العامل
+        // Keep Telegram's daily schedule alive while Google waits for user re-authorization.
+        if (googleNeedsReauth && !p.telegramLinked) return Result.success()
+        // Reload preferences in case the user changed backup settings while this worker was running.
         AutoBackup.schedule(app, Prefs(app), afterRun = true, replace = true)
         return Result.success()
     }
