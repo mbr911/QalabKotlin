@@ -2013,13 +2013,12 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                         color = if (prefs.cloudStatus.startsWith("⚠")) badColor() else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (prefs.cloudLinked) {
-                    TextButton(
-                        onClick = { cloud.reauthorizeGoogle() },
-                        enabled = !cloud.busy
-                    ) {
-                        Text(if (cloud.busy) "جارٍ فتح صلاحية Google..." else "إعادة ربط Google Drive")
-                    }
+                TextButton(
+                    onClick = { cloud.reauthorizeGoogle() },
+                    enabled = !cloud.busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (cloud.busy) "جارٍ فتح صلاحية Google..." else if (prefs.cloudLinked) "إعادة ربط Google Drive" else "ربط Google Drive")
                 }
                 if (!prefs.restoreDone) {
                     TextButton(onClick = { cloud.restore() }, enabled = !cloud.busy) {
