@@ -104,9 +104,11 @@ object AppState {
 fun toast(ctx: Context, s: String) = Toast.makeText(ctx, ar(s), Toast.LENGTH_SHORT).show()
 fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(10)
 fun nowStr(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).format(Date())
-fun fmtFull(n: Double): String = String.format(Locale.US, "%,.0f", n)
+fun fmtFull(n: Double): String = localDigits(String.format(Locale.US, "%,.0f", n))
 
-fun fmt(n: Double): String {
+fun fmt(n: Double): String = localDigits(fmtRaw(n))
+
+private fun fmtRaw(n: Double): String {
     val absVal = Math.abs(n)
     val sign = if (n < 0) "-" else ""
     return when {
@@ -137,8 +139,7 @@ fun fmt(n: Double): String {
 var moneyCurrency: String = ""
 fun updateMoneyCurrency(c: String) { moneyCurrency = c.trim() }
 /** مبلغ + مسافة + اسم العملة إن وُجد */
-fun fmtc(n: Double): String = fmt(n) + (if (moneyCurrency.isEmpty()) "" else " " + moneyCurrency)
-/** مبلغ كامل بدون اختصار (للكشوف والنصوص) */
+fun fmtc(n: Double): String = if (moneyHidden) "••••" else fmt(n) + (if (moneyCurrency.isEmpty()) "" else " " + moneyCurrency)
 fun fmtFullc(n: Double): String = fmtFull(n) + (if (moneyCurrency.isEmpty()) "" else " " + moneyCurrency)
 fun numStr(n: Double): String = if (n % 1.0 == 0.0) n.toLong().toString() else n.toString()
 fun normTs(s: String): String {
@@ -349,7 +350,6 @@ class Repo(private val ctx: Context) {
         saver.execute { pruneOrphanImages(data) }
     }
 
-    /** رسالة التراجع بعد أي حذف، ومعرّف يتغيّر مع كل حذف ليُعاد عرض الرسالة */
     var undoMessage by mutableStateOf<String?>(null)
         private set
     var undoSeq by mutableStateOf(0)

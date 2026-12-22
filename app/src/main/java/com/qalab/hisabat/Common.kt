@@ -109,8 +109,8 @@ fun formatDateWithDay(dateStr: String): String {
     val datePart = dateStr.trim().take(10)
     if (datePart.isBlank()) return ""
     val day = dayOfWeekName(datePart)
-    val dmy = datePart.split("-").let { if (it.size == 3) "${it[2]}-${it[1]}-${it[0]}" else datePart }
-    return if (day.isNotBlank()) "$day $dmy" else dmy
+    val dmy = datePart.split("-").let { if (it.size == 3 && !dateYmdOrder) "${it[2]}-${it[1]}-${it[0]}" else datePart }
+    return localDigits(if (day.isNotBlank()) "$day $dmy" else dmy)
 }
 
 fun formatTsWithDay(ts: String, showTime: Boolean = true): String {

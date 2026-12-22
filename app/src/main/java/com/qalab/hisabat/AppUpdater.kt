@@ -45,10 +45,10 @@ object AppUpdater {
                 val code = connection.responseCode
                 val message = when (code) {
                     HttpURLConnection.HTTP_NOT_FOUND ->
-                        "مستودع GitHub خاص أو غير موجود. حوّل QalabKotlin إلى Public عشان التطبيق يقدر يفحص التحديثات."
+                        "تعذّر فحص التحديثات الآن. تأكد من الإنترنت وحاول لاحقاً."
                     HttpURLConnection.HTTP_FORBIDDEN ->
-                        "GitHub رفض طلب الفحص مؤقتاً (403). جرّب بعد شوية."
-                    else -> "تعذر الوصول لإصدارات GitHub ($code)"
+                        "تعذّر فحص التحديثات الآن. حاول لاحقاً."
+                    else -> "تعذّر فحص التحديثات الآن ($code)"
                 }
                 throw IllegalStateException(message)
             }

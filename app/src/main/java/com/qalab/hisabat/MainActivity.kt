@@ -97,9 +97,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         repo = Repo(applicationContext)
         prefs = Prefs(applicationContext)
+        prefs.applyFeatureGlobals()
         updateMoneyCurrency(prefs.stCurrency)
         AppFont.load(applicationContext, prefs.useCustomFont)
         AutoBackup.schedule(applicationContext, prefs, afterRun = false, replace = false)
+        ReminderScheduler.refresh(applicationContext, prefs)
         setContent {
             QalabTheme(prefs.theme, prefs.materialEnabled, prefs.amoledDark, prefs.accent) {
                 CompositionLocalProvider(
@@ -143,8 +145,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var stoppedAt = 0L
+
+    override fun onStart() {
+        super.onStart()
+        val mins = prefs.autoLockMin
+        if (mins > 0 && stoppedAt > 0L && AppState.loggedIn &&
+            System.currentTimeMillis() - stoppedAt > mins * 60_000L
+        ) {
+            AppState.loggedIn = false
+        }
+    }
+
     override fun onStop() {
         super.onStop()
+        stoppedAt = System.currentTimeMillis()
         // نضمن كتابة آخر تعديل قبل مغادرة التطبيق
         repo.flush()
     }
@@ -208,7 +223,7 @@ private val navItems = listOf(
 fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
     var tab by remember { mutableIntStateOf(0) }
     CompositionLocalProvider(
-        LocalDensity provides Density(LocalDensity.current.density, fontScale = prefs.fontScale)
+        LocalDensity provides Density(LocalDensity.current.density * (if (prefs.compactUi) 0.9f else 1f), fontScale = prefs.fontScale)
     ) {
         CloudHost(repo, prefs) { cloud ->
             val snackbarState = remember { SnackbarHostState() }
