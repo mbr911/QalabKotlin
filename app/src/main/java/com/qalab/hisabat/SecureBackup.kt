@@ -62,24 +62,6 @@ object SecureBackup {
         if (current == null) cacheKey(ctx, salt, derived)
     }
 
-    /** Initializes encryption once, or restores the existing key without changing its salt. */
-    fun ensurePassword(ctx: Context, password: String) {
-        require(password.length >= 10) { "كلمة المرور لازم تكون 10 أحرف على الأقل" }
-        val p = prefs(ctx)
-        if (!isConfigured(ctx)) {
-            setPassword(ctx, password)
-            return
-        }
-        val salt = unb64(p.getString("salt", null) ?: throw IllegalStateException("إعداد كلمة المرور غير مكتمل"))
-        val iterations = p.getInt("iterations", ITERATIONS).coerceIn(100_000, 1_000_000)
-        val derived = derive(password, salt, iterations)
-        val current = cachedKey(ctx)
-        if (current != null && !java.security.MessageDigest.isEqual(current, derived)) {
-            throw IllegalArgumentException("كلمة المرور مختلفة عن كلمة مرور النسخ الاحتياطي الحالية")
-        }
-        if (current == null) cacheKey(ctx, salt, derived)
-    }
-
     private fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray {
         val spec = PBEKeySpec(password.toCharArray(), salt, iterations, KEY_BYTES * 8)
         return try {
