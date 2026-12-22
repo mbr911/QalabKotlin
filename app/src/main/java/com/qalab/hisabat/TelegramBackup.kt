@@ -7,6 +7,8 @@ import java.net.URL
 
 /** Telegram backup relay client. The Worker handles the bot token; the app only sends encrypted bytes. */
 object TelegramBackup {
+    const val WORKER_URL = "https://qalab-telegram-relay.mbrdev4.workers.dev"
+
     private fun base(value: String): String {
         val clean = value.trim().trimEnd('/')
         require(clean.startsWith("https://")) { "رابط خادم النسخ لازم يبدأ بـ https://" }
