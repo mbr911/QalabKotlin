@@ -55,7 +55,7 @@ object CloudBackup {
             .build()
 
 
-    /** توكن بدون واجهة (لو الحساب مربوط من قبل). يرجّع null لو لازم المستخدم يوافق من جديد */
+    /** Returns a silent Drive token or signals that interactive user authorization is required. */
     fun silentToken(ctx: Context): String {
         val r = Tasks.await(Identity.getAuthorizationClient(ctx).authorize(request()), 30, TimeUnit.SECONDS)
         if (r.hasResolution() || r.accessToken.isNullOrBlank()) {
