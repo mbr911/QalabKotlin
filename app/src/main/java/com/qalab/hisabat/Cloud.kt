@@ -57,7 +57,12 @@ object CloudBackup {
 
     /** Returns a silent Drive token or signals that interactive user authorization is required. */
     fun silentToken(ctx: Context): String {
-        val r = Tasks.await(Identity.getAuthorizationClient(ctx).authorize(request()), 30, TimeUnit.SECONDS)
+        val r = try {
+            Tasks.await(Identity.getAuthorizationClient(ctx).authorize(request()), 30, TimeUnit.SECONDS)
+        } catch (e: com.google.android.gms.common.api.ApiException) {
+            if (e.statusCode == 4 || e.statusCode == 6) throw DriveAuthorizationRequiredException()
+            throw e
+        }
         if (r.hasResolution() || r.accessToken.isNullOrBlank()) {
             throw DriveAuthorizationRequiredException()
         }
