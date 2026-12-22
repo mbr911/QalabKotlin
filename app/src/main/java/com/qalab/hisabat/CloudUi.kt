@@ -28,6 +28,7 @@ class CloudActions {
     var setAuto: (Boolean) -> Unit = {}
     /** استرجاع آخر نسخة سحابية (يطلب صلاحية قوقل) */
     var restore: () -> Unit = {}
+    var reauthorizeGoogle: () -> Unit = {}
     var configureBackup: () -> Unit = {}
 }
 
@@ -60,6 +61,10 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                         prefs.updateAutoBackup(true)
                         AutoBackup.schedule(ctx, prefs, afterRun = false, replace = true)
                         prefs.setStatus("✓ النسخ التلقائي مفعّل يومياً 9:00 صباحاً")
+                    }
+                    "reauth" -> {
+                        AutoBackup.schedule(ctx, prefs, afterRun = false, replace = true)
+                        prefs.setStatus("✓ تم تجديد صلاحية Google Drive. النسخ التلقائي رجع يشتغل.")
                     }
                     "restore" -> {
                         val list = withContext(Dispatchers.IO) { CloudBackup.list(t) }
@@ -169,6 +174,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             }
         }
         actions.restore = { startAuth("restore") }
+        actions.reauthorizeGoogle = { startAuth("reauth") }
         actions.configureBackup = { passwordMode = "setup"; backupPassword = ""; backupPasswordConfirm = "" }
     }
 
