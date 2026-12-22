@@ -1794,6 +1794,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
     var expandedSection by remember { mutableStateOf("appearance") }
     var showProfile by remember { mutableStateOf(false) }
     var telegramPassword by remember { mutableStateOf("") }
+    var showTelegramPasswordDialog by remember { mutableStateOf(false) }
     var telegramBusy by remember { mutableStateOf(false) }
     val can = act.canBio()
     val scope = rememberCoroutineScope()
@@ -1997,60 +1998,77 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 }
 
                 HorizontalDivider()
-                Text("نسخة إضافية على Telegram", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
-                    value = prefs.telegramWorkerUrl,
-                    onValueChange = { prefs.updateTelegramWorkerUrl(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("رابط خادم النسخ") },
-                    placeholder = { Text("https://qalab-telegram-relay....workers.dev") },
-                    singleLine = true
+                Text("نسخ احتياطي إضافي على Telegram", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "النسخ مشفّر قبل إرساله، والخادم مدمج داخل التطبيق. الحد الحالي 20 MB.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text("النسخة بتكون مشفّرة قبل إرسالها. الحد الحالي للاستعادة عبر Telegram Bot API هو 20 MB.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 if (!prefs.telegramLinked) {
-                    OutlinedTextField(
-                        value = telegramPassword,
-                        onValueChange = { telegramPassword = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("كلمة مرور النسخ لتأمين ربط Telegram") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true
-                    )
                     Button(
-                        enabled = !telegramBusy && prefs.telegramWorkerUrl.startsWith("https://") && SecureBackup.isConfigured(ctx) && telegramPassword.length >= 10,
-                        onClick = {
-                            telegramBusy = true
-                            scope.launch {
-                                try {
-                                    val email = prefs.ownerEmail
-                                    val token = withContext(Dispatchers.Default) {
-                                        SecureBackup.deriveTelegramAuthToken(email, telegramPassword).also {
-                                            SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
-                                        }
-                                    }
-                                    val link = withContext(Dispatchers.IO) {
-                                        TelegramBackup.requestLink(prefs.telegramWorkerUrl, email, token)
-                                    }
-                                    telegramPassword = ""
-                                    prefs.updateTelegramStatus("افتح رابط Telegram واضغط Start، وبعدها ارجع واضغط تحقق من الربط.")
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                                } catch (e: Exception) {
-                                    prefs.updateTelegramStatus("⚠ " + (e.message ?: "تعذر إنشاء رابط الربط"))
-                                } finally {
-                                    telegramBusy = false
-                                }
-                            }
-                        },
+                        enabled = !telegramBusy && SecureBackup.isConfigured(ctx),
+                        onClick = { showTelegramPasswordDialog = true },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (telegramBusy) "جارٍ تجهيز الربط..." else "ربط Telegram") }
+                    ) { Text("ربط Telegram") }
                 } else {
                     Text("✓ Telegram مربوط بالحساب", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 }
 
+                if (showTelegramPasswordDialog) {
+                    AlertDialog(
+                        onDismissRequest = { if (!telegramBusy) showTelegramPasswordDialog = false },
+                        title = { Text("ربط Telegram") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("أدخل كلمة مرور النسخ الاحتياطي. حتُستخدم لتأمين النسخة، وما حنحفظها كنص.")
+                                OutlinedTextField(
+                                    value = telegramPassword,
+                                    onValueChange = { telegramPassword = it },
+                                    label = { Text("كلمة مرور النسخ") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    singleLine = true
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = !telegramBusy && telegramPassword.length >= 10,
+                                onClick = {
+                                    telegramBusy = true
+                                    scope.launch {
+                                        try {
+                                            val email = prefs.ownerEmail
+                                            val token = withContext(Dispatchers.Default) {
+                                                SecureBackup.deriveTelegramAuthToken(email, telegramPassword).also {
+                                                    SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
+                                                }
+                                            }
+                                            val link = withContext(Dispatchers.IO) {
+                                                TelegramBackup.requestLink(TelegramBackup.WORKER_URL, email, token)
+                                            }
+                                            telegramPassword = ""
+                                            showTelegramPasswordDialog = false
+                                            prefs.updateTelegramStatus("افتح بوت Telegram واضغط Start، ثم ارجع واضغط تحقق من الربط.")
+                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                                        } catch (e: Exception) {
+                                            prefs.updateTelegramStatus("⚠ " + (e.message ?: "تعذر إنشاء رابط الربط"))
+                                        } finally {
+                                            telegramBusy = false
+                                        }
+                                    }
+                                }
+                            ) { Text(if (telegramBusy) "جارٍ الربط..." else "متابعة") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showTelegramPasswordDialog = false }) { Text("إلغاء") }
+                        }
+                    )
+                }
+
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        enabled = !telegramBusy && prefs.telegramWorkerUrl.startsWith("https://") && (SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) != null || telegramPassword.length >= 10),
+                        enabled = !telegramBusy && true && (SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) != null || telegramPassword.length >= 10),
                         onClick = {
                             telegramBusy = true
                             scope.launch {
@@ -2062,7 +2080,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                             SecureBackup.deriveTelegramAuthToken(email, telegramPassword)
                                         }
                                     val linked = withContext(Dispatchers.IO) {
-                                        TelegramBackup.isLinked(prefs.telegramWorkerUrl, email, token)
+                                        TelegramBackup.isLinked(TelegramBackup.WORKER_URL, email, token)
                                     }
                                     prefs.updateTelegramLinked(linked)
                                     prefs.updateTelegramStatus(if (linked) "✓ الربط شغال" else "لسه ما اكتمل الربط. افتح البوت واضغط Start.")
@@ -2078,7 +2096,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     ) { Text("تحقق من الربط") }
 
                     Button(
-                        enabled = !telegramBusy && prefs.telegramLinked && prefs.telegramWorkerUrl.startsWith("https://"),
+                        enabled = !telegramBusy && prefs.telegramLinked && true,
                         onClick = {
                             telegramBusy = true
                             scope.launch {
@@ -2086,14 +2104,14 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                     val token = SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail)
                                         ?: throw IllegalStateException("أدخل كلمة مرور النسخ أولاً")
                                     val status = withContext(Dispatchers.IO) {
-                                        if (repo.data.isEmpty() && TelegramBackup.hasBackup(prefs.telegramWorkerUrl, prefs.ownerEmail, token)) {
+                                        if (repo.data.isEmpty() && TelegramBackup.hasBackup(TelegramBackup.WORKER_URL, prefs.ownerEmail, token)) {
                                             "⚠ تخطّينا النسخ: بيانات الجهاز فاضية وفي نسخة Telegram سابقة"
                                         } else {
                                             val payload = CloudBackup.encryptedPayload(ctx, repo)
                                             if (payload.size > 20_000_000) {
                                                 "⚠ حجم النسخة أكبر من 20 MB؛ ما حنرفع نسخة غير قابلة للاستعادة"
                                             } else {
-                                                TelegramBackup.upload(prefs.telegramWorkerUrl, prefs.ownerEmail, token, payload)
+                                                TelegramBackup.upload(TelegramBackup.WORKER_URL, prefs.ownerEmail, token, payload)
                                             }
                                         }
                                     }
@@ -2109,16 +2127,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     ) { Text("نسخ الآن") }
                 }
 
-                OutlinedTextField(
-                    value = telegramPassword,
-                    onValueChange = { telegramPassword = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("كلمة مرور النسخ للاستعادة على جهاز جديد") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true
-                )
+                if (SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) == null) {
+                    TextButton(onClick = { showTelegramPasswordDialog = true }) {
+                        Text("إدخال كلمة مرور النسخة للاستعادة على هذا الجهاز")
+                    }
+                }
                 OutlinedButton(
-                    enabled = !telegramBusy && prefs.telegramWorkerUrl.startsWith("https://") &&
+                    enabled = !telegramBusy && true &&
                         ((SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) != null && SecureBackup.hasCachedKey(ctx)) || telegramPassword.length >= 10),
                     onClick = {
                         telegramBusy = true
@@ -2131,7 +2146,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                         SecureBackup.deriveTelegramAuthToken(email, telegramPassword)
                                     }
                                 val encrypted = withContext(Dispatchers.IO) {
-                                    TelegramBackup.download(prefs.telegramWorkerUrl, email, token)
+                                    TelegramBackup.download(TelegramBackup.WORKER_URL, email, token)
                                 }
                                 val compressed = withContext(Dispatchers.Default) {
                                     if (SecureBackup.canDecryptWithCachedKey(ctx, encrypted)) SecureBackup.decrypt(ctx, encrypted)
