@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.delay
 
 /** Telegram backup relay client. The Worker handles the bot token; the app only sends encrypted bytes. */
 object TelegramBackup {
@@ -57,6 +58,19 @@ object TelegramBackup {
     fun isLinked(workerUrl: String, email: String, authToken: String): Boolean {
         val response = request(workerUrl, "/api/status", email, authToken)
         return JSONObject(response.toString(Charsets.UTF_8)).optBoolean("linked", false)
+    }
+
+    /** Retry briefly while the bot webhook update propagates through KV. */
+    suspend fun waitForLink(workerUrl: String, email: String, authToken: String): Boolean {
+        repeat(12) { attempt ->
+            try {
+                if (isLinked(workerUrl, email, authToken)) return true
+            } catch (e: IOException) {
+                if (!e.message.orEmpty().contains("غير مصرح")) throw e
+            }
+            if (attempt < 11) delay(10_000)
+        }
+        return false
     }
 
     fun hasBackup(workerUrl: String, email: String, authToken: String): Boolean {
