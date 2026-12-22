@@ -1795,6 +1795,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
     var showProfile by remember { mutableStateOf(false) }
     var telegramPassword by remember { mutableStateOf("") }
     var showTelegramPasswordDialog by remember { mutableStateOf(false) }
+    var telegramPasswordForRestore by remember { mutableStateOf(false) }
     var telegramBusy by remember { mutableStateOf(false) }
     val can = act.canBio()
     val scope = rememberCoroutineScope()
@@ -2008,7 +2009,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 if (!prefs.telegramLinked) {
                     Button(
                         enabled = !telegramBusy && SecureBackup.isConfigured(ctx),
-                        onClick = { showTelegramPasswordDialog = true },
+                        onClick = { telegramPasswordForRestore = false; showTelegramPasswordDialog = true },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("ربط Telegram") }
                 } else {
@@ -2018,10 +2019,10 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 if (showTelegramPasswordDialog) {
                     AlertDialog(
                         onDismissRequest = { if (!telegramBusy) showTelegramPasswordDialog = false },
-                        title = { Text("ربط Telegram") },
+                        title = { Text(if (telegramPasswordForRestore) "استعادة نسخة Telegram" else "ربط Telegram") },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("أدخل كلمة مرور النسخ الاحتياطي. حتُستخدم لتأمين النسخة، وما حنحفظها كنص.")
+                                Text(if (telegramPasswordForRestore) "أدخل كلمة مرور النسخة المشفّرة المحفوظة في Telegram." else "أدخل كلمة مرور النسخ الاحتياطي لربط حسابك.")
                                 OutlinedTextField(
                                     value = telegramPassword,
                                     onValueChange = { telegramPassword = it },
@@ -2044,13 +2045,19 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                                     SecureBackup.cacheTelegramAuthToken(ctx, email, telegramPassword)
                                                 }
                                             }
-                                            val link = withContext(Dispatchers.IO) {
-                                                TelegramBackup.requestLink(TelegramBackup.WORKER_URL, email, token)
+                                            if (telegramPasswordForRestore) {
+                                                telegramPassword = ""
+                                                showTelegramPasswordDialog = false
+                                                prefs.updateTelegramStatus("تم تجهيز كلمة المرور. اضغط استعادة من Telegram.")
+                                            } else {
+                                                val link = withContext(Dispatchers.IO) {
+                                                    TelegramBackup.requestLink(TelegramBackup.WORKER_URL, email, token)
+                                                }
+                                                telegramPassword = ""
+                                                showTelegramPasswordDialog = false
+                                                prefs.updateTelegramStatus("افتح بوت Telegram واضغط Start، ثم ارجع واضغط تحقق من الربط.")
+                                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                                             }
-                                            telegramPassword = ""
-                                            showTelegramPasswordDialog = false
-                                            prefs.updateTelegramStatus("افتح بوت Telegram واضغط Start، ثم ارجع واضغط تحقق من الربط.")
-                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
                                         } catch (e: Exception) {
                                             prefs.updateTelegramStatus("⚠ " + (e.message ?: "تعذر إنشاء رابط الربط"))
                                         } finally {
@@ -2058,7 +2065,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                         }
                                     }
                                 }
-                            ) { Text(if (telegramBusy) "جارٍ الربط..." else "متابعة") }
+                            ) { Text(if (telegramBusy) "جارٍ التنفيذ..." else if (telegramPasswordForRestore) "تأكيد" else "متابعة") }
                         },
                         dismissButton = {
                             TextButton(onClick = { showTelegramPasswordDialog = false }) { Text("إلغاء") }
@@ -2128,7 +2135,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                 }
 
                 if (SecureBackup.cachedTelegramAuthToken(ctx, prefs.ownerEmail) == null) {
-                    TextButton(onClick = { showTelegramPasswordDialog = true }) {
+                    TextButton(onClick = { telegramPasswordForRestore = true; showTelegramPasswordDialog = true }) {
                         Text("إدخال كلمة مرور النسخة للاستعادة على هذا الجهاز")
                     }
                 }
