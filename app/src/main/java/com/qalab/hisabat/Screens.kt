@@ -195,7 +195,17 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                     }
                 }
                 if (prefs.autoBackup && prefs.cloudStatus.startsWith("⚠")) {
-                    item { Panel { Text("النسخ التلقائي: " + prefs.cloudStatus, color = badColor(), style = MaterialTheme.typography.bodySmall) } }
+                    item {
+                        Panel {
+                            val needsGoogleReauth = prefs.cloudStatus.contains("GOOGLE_REAUTH_REQUIRED")
+                            Text(
+                                if (needsGoogleReauth) "النسخ اليومي لقوقل محتاج تجديد الصلاحية من إعدادات النسخ."
+                                else "النسخ التلقائي: " + prefs.cloudStatus,
+                                color = badColor(),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
                 }
 
                 // كروت المستحقات ومصاريف التشغيل (مثبّتة تحت الهيدر)
