@@ -10,6 +10,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -103,6 +104,7 @@ fun QalabTheme(
     materialEnabled: Boolean = false,
     amoledDark: Boolean = false,
     accent: String = "teal",
+    fontScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val sys = isSystemInDarkTheme()
@@ -114,7 +116,8 @@ fun QalabTheme(
         dark -> BrandDark
         else -> BrandLight
     }
-    val accentedScheme = applyAccent(baseScheme, accent, dark)
+    val dynamic = materialEnabled && Build.VERSION.SDK_INT >= 31
+    val accentedScheme = if (dynamic) baseScheme else applyAccent(baseScheme, accent, dark)
     val scheme = if (dark && amoledDark) {
         accentedScheme.copy(
             background = Color.Black,
@@ -139,10 +142,26 @@ fun QalabTheme(
             c.isAppearanceLightNavigationBars = !dark
         }
     }
-    val typo = remember(AppFont.rev) { AppFont.family?.let { androidx.compose.material3.Typography().withFont(it) } ?: androidx.compose.material3.Typography() }
+    val baseTypo = remember(AppFont.rev) { AppFont.family?.let { androidx.compose.material3.Typography().withFont(it) } ?: androidx.compose.material3.Typography() }
+    // حجم الخط يُطبَّق على الأنماط نفسها لأن النوافذ المنبثقة لا ترث LocalDensity
+    val systemScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val typo = remember(baseTypo, fontScale, systemScale) { baseTypo.scaled(fontScale / systemScale) }
 
     val rippleIndication = ripple(color = scheme.primary)
     CompositionLocalProvider(LocalIndication provides rippleIndication) {
         MaterialTheme(colorScheme = scheme, typography = typo, shapes = BrandShapes, content = content)
     }
 }
+
+private fun androidx.compose.ui.text.TextStyle.scaled(k: Float) = copy(
+    fontSize = if (fontSize.isSpecified) fontSize * k else fontSize,
+    lineHeight = if (lineHeight.isSpecified) lineHeight * k else lineHeight
+)
+
+private fun androidx.compose.material3.Typography.scaled(k: Float) = androidx.compose.material3.Typography(
+    displayLarge = displayLarge.scaled(k), displayMedium = displayMedium.scaled(k), displaySmall = displaySmall.scaled(k),
+    headlineLarge = headlineLarge.scaled(k), headlineMedium = headlineMedium.scaled(k), headlineSmall = headlineSmall.scaled(k),
+    titleLarge = titleLarge.scaled(k), titleMedium = titleMedium.scaled(k), titleSmall = titleSmall.scaled(k),
+    bodyLarge = bodyLarge.scaled(k), bodyMedium = bodyMedium.scaled(k), bodySmall = bodySmall.scaled(k),
+    labelLarge = labelLarge.scaled(k), labelMedium = labelMedium.scaled(k), labelSmall = labelSmall.scaled(k)
+)

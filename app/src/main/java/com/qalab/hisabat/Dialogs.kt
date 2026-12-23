@@ -906,7 +906,7 @@ fun StatementPreviewDialog(
                     ) {
                         Icon(Icons.Filled.PictureAsPdf, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("PDF", fontSize = 12.sp)
+                        Text("PDF", style = MaterialTheme.typography.labelMedium)
                     }
 
                     Button(
@@ -925,7 +925,7 @@ fun StatementPreviewDialog(
                     ) {
                         Icon(Icons.Filled.Description, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("اكسل", fontSize = 12.sp)
+                        Text("اكسل", style = MaterialTheme.typography.labelMedium)
                     }
 
                     Button(
@@ -940,7 +940,7 @@ fun StatementPreviewDialog(
                     ) {
                         Icon(Icons.Filled.Image, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("صورة", fontSize = 12.sp)
+                        Text("صورة", style = MaterialTheme.typography.labelMedium)
                     }
 
                     Button(
@@ -955,7 +955,7 @@ fun StatementPreviewDialog(
                     ) {
                         Icon(Icons.Filled.Share, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("واتساب", fontSize = 12.sp)
+                        Text("واتساب", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

@@ -73,7 +73,6 @@ fun AppHeader(title: String, onSettingsClick: (() -> Unit)? = null, subtitle: St
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant.copy(alpha = 0.85f),
                 textAlign = TextAlign.Right,
-                fontSize = 11.sp,
                 maxLines = 1
             )
         }
@@ -223,7 +222,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Card(
-                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = "customers" },
+                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = if (selectedHomePanel == "customers") null else "customers" },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
@@ -238,7 +237,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                                 }
                             }
                             Card(
-                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = "loaders" },
+                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = if (selectedHomePanel == "loaders") null else "loaders" },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
@@ -253,7 +252,7 @@ fun HomeScreen(repo: Repo, prefs: Prefs, onSettingsClick: () -> Unit = {}) {
                                 }
                             }
                             Card(
-                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = "expenses" },
+                                modifier = Modifier.weight(1f).clickable { selectedHomePanel = if (selectedHomePanel == "expenses") null else "expenses" },
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                             ) {
@@ -455,12 +454,12 @@ fun OperatingExpensesDialog(repo: Repo, onDismiss: () -> Unit) {
                         Button(onClick = { showAddFuel = true }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.LocalGasStation, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("+ وقود/جاز", fontSize = 12.sp)
+                            Text("+ وقود/جاز", style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(onClick = { showAddOther = true }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.Add, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("+ مصروف آخر", fontSize = 12.sp)
+                            Text("+ مصروف آخر", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -1983,6 +1982,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                         checked = prefs.amoledDark
                     ) { prefs.updateAmoledDark(it) }
                 }
+                if (!(prefs.materialEnabled && Build.VERSION.SDK_INT >= 31)) {
                 Text("سمة اللون", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 val accentOptions = listOf(
                     "teal" to Color(0xFF006D78),
@@ -2007,6 +2007,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                         }
                     }
                 }
+                }
                 if (Build.VERSION.SDK_INT < 31) {
                     Text("نمط Material الديناميكي يحتاج أندرويد 12 أو أحدث، وفي الأقدم بيستخدم ألوان التطبيق العادية.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -2028,8 +2029,6 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                     steps = 3
                 )
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                SettingsSwitchRow("وضع مضغوط", prefs.compactUi) { prefs.compactUi = it; prefs.saveFeatures() }
-                SettingsSwitchRow("الأرقام العربية", prefs.arabicDigits) { prefs.arabicDigits = it; prefs.saveFeatures() }
                 SettingsSwitchRow("التاريخ: سنة-شهر-يوم", prefs.dateYmd) { prefs.dateYmd = it; prefs.saveFeatures() }
             }
         }
@@ -2103,6 +2102,11 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, act: MainActivity, cloud: CloudActi
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (prefs.cloudStatus.startsWith("⚠")) badColor() else MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                        if (prefs.cloudLinked) {
+                            Button(onClick = { cloud.backupNow() }, enabled = !cloud.busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (cloud.busy) "جارٍ النسخ..." else "نسخ الآن")
+                            }
                         }
                         OutlinedButton(
                             onClick = { cloud.reauthorizeGoogle() },
@@ -2534,6 +2538,28 @@ fun UpdateSettingsCard() {
         }
     }
 
+    fun restartDownload() {
+        downloadState = null
+        downloadedFilePath = null
+        downloadedBytes = 0L
+        totalBytes = -1L
+        error = false
+        message = "جارٍ البدء من جديد..."
+        scope.launch {
+            try {
+                AppUpdater.reset(ctx)
+                val latest = AppUpdater.check(ctx)
+                AppUpdater.cacheUpdate(ctx, latest)
+                update = latest
+                if (latest != null) beginDownload(latest)
+                else message = "التطبيق محدّث — الإصدار $currentVersion"
+            } catch (e: Exception) {
+                error = true
+                message = e.message ?: "تعذر فحص التحديثات"
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             val pendingUpdate = update
@@ -2648,9 +2674,9 @@ fun UpdateSettingsCard() {
             }
         } else if (downloadState == WorkInfo.State.FAILED || downloadState == WorkInfo.State.CANCELLED) {
             OutlinedButton(
-                onClick = { update?.let { beginDownload(it) } ?: checkUpdate() },
+                onClick = { restartDownload() },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("إعادة محاولة التنزيل") }
+            ) { Text("حذف الملف والتنزيل من جديد") }
         } else if (update?.let { !AppUpdater.isDeferred(ctx, it.version) } == true) {
             Text("الجديد في الإصدار ${update?.version.orEmpty()}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(

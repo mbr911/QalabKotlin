@@ -5,8 +5,10 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -30,6 +32,7 @@ class CloudActions {
     var restore: () -> Unit = {}
     var reauthorizeGoogle: () -> Unit = {}
     var configureBackup: () -> Unit = {}
+    var backupNow: () -> Unit = {}
 }
 
 /**
@@ -49,6 +52,8 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
     var passwordMode by remember { mutableStateOf("") }
     var backupPassword by remember { mutableStateOf("") }
     var backupPasswordConfirm by remember { mutableStateOf("") }
+    // العملية التي تُستكمل بعد ضبط كلمة المرور
+    var afterSetup by remember { mutableStateOf("") }
 
     fun handleToken(t: String) {
         val job = purpose
@@ -56,15 +61,22 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             actions.busy = true
             try {
                 if (prefs.ownerEmail.isNotBlank()) prefs.updateCloudEmail(prefs.ownerEmail)
-                when (job) {
-                    "auto" -> {
-                        prefs.updateAutoBackup(true)
-                        AutoBackup.schedule(ctx, prefs, afterRun = false, replace = true)
-                        prefs.setStatus("✓ النسخ التلقائي مفعّل يومياً 9:00 صباحاً")
+                if (job != "restore" && (!SecureBackup.isConfigured(ctx) || !SecureBackup.hasCachedKey(ctx))) {
+                    if (!SecureBackup.isConfigured(ctx)) {
+                        afterSetup = job
+                        passwordMode = "setup"
+                        prefs.setStatus("اضبط كلمة مرور النسخ لإكمال النسخ")
+                    } else {
+                        prefs.setStatus("⚠ استعد مفتاح النسخ بكلمة المرور الأصلية من خيار استعادة Telegram.")
                     }
-                    "reauth" -> {
+                } else when (job) {
+                    "auto", "reauth", "backup" -> {
+                        val result = withContext(Dispatchers.IO) { CloudBackup.backup(ctx, repo, t) }
+                        if (result.startsWith("✓")) prefs.markBackup()
+                        if (job != "backup") prefs.updateAutoBackup(true)
                         AutoBackup.schedule(ctx, prefs, afterRun = false, replace = true)
-                        prefs.setStatus("✓ تم تجديد صلاحية Google Drive. النسخ التلقائي رجع يشتغل.")
+                        prefs.setStatus(result)
+                        toast(ctx, result)
                     }
                     "restore" -> {
                         val list = withContext(Dispatchers.IO) { CloudBackup.list(t) }
@@ -113,9 +125,9 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             actions.busy = false
             val apiEx = e as? com.google.android.gms.common.api.ApiException
             val msg = when (apiEx?.statusCode) {
-                10 -> "تعذّر الربط مع Google. حاول مرة أخرى."
-                12500 -> "تعذّر الربط مع Google. حاول مرة أخرى لاحقاً."
-                else -> e.message ?: e.toString()
+                10 -> "تعذّر الربط مع Google (رمز 10): بصمة التطبيق غير مسجلة في Google Cloud."
+                12500 -> "تعذّر الربط مع Google (رمز 12500): تأكد من تفعيل Google Drive API وإضافة بريدك في Test Users."
+                else -> (apiEx?.statusCode?.let { "(رمز $it) " } ?: "") + (e.message ?: e.toString())
             }
             prefs.setStatus("⚠ ما اكتملت الصلاحية: $msg")
         }
@@ -147,9 +159,9 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                 actions.busy = false
                 val apiEx = e as? com.google.android.gms.common.api.ApiException
                 val msg = when (apiEx?.statusCode) {
-                    10 -> "تعذّر الربط مع Google. حاول مرة أخرى."
-                    12500 -> "تعذّر الربط مع Google. حاول مرة أخرى لاحقاً."
-                    else -> e.message ?: e.toString()
+                    10 -> "تعذّر الربط مع Google (رمز 10): بصمة التطبيق غير مسجلة في Google Cloud."
+                    12500 -> "تعذّر الربط مع Google (رمز 12500): تأكد من تفعيل Google Drive API وإضافة بريدك في Test Users."
+                    else -> (apiEx?.statusCode?.let { "(رمز $it) " } ?: "") + (e.message ?: e.toString())
                 }
                 prefs.setStatus("⚠ فشل الاتصال بقوقل: $msg")
             }
@@ -158,8 +170,9 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
     SideEffect {
         actions.setAuto = { on ->
             if (on && !SecureBackup.isConfigured(ctx)) {
+                afterSetup = "auto"
                 passwordMode = "setup"
-                prefs.setStatus("اضبط كلمة مرور النسخ أولاً، وبعدها فعّل النسخ التلقائي")
+                prefs.setStatus("اضبط كلمة مرور النسخ لإكمال التفعيل")
             } else if (on && !SecureBackup.hasCachedKey(ctx)) {
                 prefs.setStatus("استعد مفتاح النسخ بكلمة المرور الأصلية قبل تفعيل النسخ التلقائي")
             } else if (on && prefs.telegramLinked && !prefs.cloudLinked) {
@@ -175,6 +188,7 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             }
         }
         actions.restore = { startAuth("restore") }
+        actions.backupNow = { startAuth("backup") }
         actions.reauthorizeGoogle = { startAuth("reauth") }
         actions.configureBackup = { passwordMode = "setup"; backupPassword = ""; backupPasswordConfirm = "" }
     }
@@ -241,10 +255,10 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             onDismissRequest = { passwordMode = ""; backupPassword = ""; backupPasswordConfirm = "" },
             title = { Text("حماية النسخ الاحتياطي") },
             text = {
-                androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                     Text("حدد كلمة مرور مستقلة من 10 أحرف أو أكثر. حتحتاجها عند استعادة النسخة على جهاز جديد، وما حنطلبها في النسخ اليومية على الجهاز الحالي.")
-                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    OutlinedTextField(value = backupPasswordConfirm, onValueChange = { backupPasswordConfirm = it }, label = { Text("تأكيد كلمة المرور") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = backupPasswordConfirm, onValueChange = { backupPasswordConfirm = it }, label = { Text("تأكيد كلمة المرور") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -261,6 +275,9 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
                                 backupPassword = ""
                                 backupPasswordConfirm = ""
                                 toast(ctx, "تم تفعيل حماية النسخ")
+                                val next = afterSetup
+                                afterSetup = ""
+                                if (next.isNotEmpty()) startAuth(next)
                             } catch (e: Exception) {
                                 toast(ctx, e.message ?: "تعذر إعداد كلمة المرور")
                             }
@@ -277,9 +294,9 @@ fun CloudHost(repo: Repo, prefs: Prefs, content: @Composable (CloudActions) -> U
             onDismissRequest = { passwordMode = ""; encryptedRestore = null; backupPassword = "" },
             title = { Text("كلمة مرور النسخة") },
             text = {
-                androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                     Text("أدخل كلمة المرور التي استخدمتها عند تفعيل النسخ الاحتياطي. لو نسيتها، ما حنقدر نفك تشفير النسخة.")
-                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    OutlinedTextField(value = backupPassword, onValueChange = { backupPassword = it }, label = { Text("كلمة مرور النسخ") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {

@@ -57,6 +57,10 @@ class AppUpdateWorker(
 
             try {
                 val response = connection.responseCode
+                if (response == 416) {
+                    partFile.delete()
+                    return@withContext Result.retry()
+                }
                 if (response !in 200..299) {
                     if (response == 408 || response == 429 || response >= 500) {
                         throw IOException("HTTP $response")
@@ -100,6 +104,7 @@ class AppUpdateWorker(
                     return@withContext Result.failure(workDataOf(KEY_ERROR to "ملف التحديث فارغ"))
                 }
                 if (totalBytes > 0L && partFile.length() != totalBytes) {
+                    if (partFile.length() > totalBytes) partFile.delete()
                     throw IOException("Incomplete update file")
                 }
                 // APK files are ZIP archives and must start with the ZIP signature.
@@ -107,11 +112,15 @@ class AppUpdateWorker(
                     val signature = ByteArray(4)
                     if (input.read(signature) != 4 ||
                         signature[0] != 0x50.toByte() || signature[1] != 0x4b.toByte()) {
+                        partFile.delete()
                         return@withContext Result.failure(workDataOf(KEY_ERROR to "الملف المستلم ليس ملف APK صالحاً"))
                     }
                 }
                 val apkInfo = applicationContext.packageManager.getPackageArchiveInfo(partFile.absolutePath, 0)
-                    ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "ملف التحديث لا يحتوي على بيانات APK صالحة"))
+                if (apkInfo == null) {
+                    partFile.delete()
+                    return@withContext Result.failure(workDataOf(KEY_ERROR to "ملف التحديث لا يحتوي على بيانات APK صالحة"))
+                }
                 val apkVersion = apkInfo.versionName.orEmpty()
                 if (apkInfo.packageName != applicationContext.packageName ||
                     apkVersion.isBlank() || AppUpdater.compareVersions(apkVersion, version) != 0
@@ -134,7 +143,10 @@ class AppUpdateWorker(
                     val actualSha256 = digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
                     if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
                         partFile.delete()
-                        return@withContext Result.failure(workDataOf(KEY_ERROR to "فشل التحقق من سلامة ملف التحديث"))
+                        finalFile.delete()
+                        // إعادة تلقائية واحدة من الصفر، ثم إظهار الخطأ
+                        if (runAttemptCount == 0) return@withContext Result.retry()
+                        return@withContext Result.failure(workDataOf(KEY_ERROR to "فشل التحقق من سلامة ملف التحديث، وتم حذف الملف"))
                     }
                 }
                 if (finalFile.exists()) finalFile.delete()

@@ -8,6 +8,9 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -19,18 +22,10 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
-var moneyHidden = false
-var digitsArabic = false
-var dateYmdOrder = false
+var moneyHidden by mutableStateOf(false)
+var dateYmdOrder by mutableStateOf(false)
 
 const val DEFAULT_REMINDER_TEMPLATE = "السلام عليكم {name}، المبلغ المستحق عليكم {amount}. شكراً لتعاونكم."
-
-fun localDigits(s: String): String {
-    if (!digitsArabic) return s
-    val sb = StringBuilder(s.length)
-    s.forEach { c -> sb.append(if (c in '0'..'9') ('\u0660' + (c - '0')) else c) }
-    return sb.toString()
-}
 
 fun renderReminder(prefs: Prefs, d: Ledger, kind: String, who: String): String {
     val name = if (kind == "loader") d.loaderName(who) else d.customerName(who)
@@ -60,7 +55,7 @@ fun fullCsv(d: Ledger): String {
 }
 
 fun exportFullCsv(repo: Repo): Boolean =
-    repo.saveToDownloads("qalab-ledger-" + java.time.LocalDate.now() + ".csv", fullCsv(repo.data))
+    repo.saveToDownloads("qalab-ledger-" + java.time.LocalDate.now() + ".csv", fullCsv(repo.data), "text/csv")
 
 fun requestNotifyPermission(act: Activity) {
     if (Build.VERSION.SDK_INT >= 33 &&

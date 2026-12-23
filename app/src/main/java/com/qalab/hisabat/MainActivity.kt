@@ -98,12 +98,13 @@ class MainActivity : ComponentActivity() {
         repo = Repo(applicationContext)
         prefs = Prefs(applicationContext)
         prefs.applyFeatureGlobals()
+        prefs.migrateColors()
         updateMoneyCurrency(prefs.stCurrency)
         AppFont.load(applicationContext, prefs.useCustomFont)
         AutoBackup.schedule(applicationContext, prefs, afterRun = false, replace = false)
         ReminderScheduler.refresh(applicationContext, prefs)
         setContent {
-            QalabTheme(prefs.theme, prefs.materialEnabled, prefs.amoledDark, prefs.accent) {
+            QalabTheme(prefs.theme, prefs.materialEnabled, prefs.amoledDark, prefs.accent, prefs.fontScale) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides LayoutDirection.Rtl
                 ) {
@@ -222,9 +223,6 @@ private val navItems = listOf(
 @Composable
 fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
     var tab by remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(
-        LocalDensity provides Density(LocalDensity.current.density * (if (prefs.compactUi) 0.9f else 1f), fontScale = prefs.fontScale)
-    ) {
         CloudHost(repo, prefs) { cloud ->
             val snackbarState = remember { SnackbarHostState() }
             LaunchedEffect(repo.undoSeq) {
@@ -262,7 +260,6 @@ fun App(repo: Repo, prefs: Prefs, act: MainActivity) {
                 }
             }
         }
-    }
 }
 
 /** شريط التنقل: قياسي أو "حبة" عائمة، مع خيار الأيقونات بدون أسماء */
@@ -320,7 +317,7 @@ fun NavBar(sel: Int, onSel: (Int) -> Unit, prefs: Prefs) {
                         selected = i == sel,
                         onClick = { onSel(i) },
                         icon = { Icon(item.icon, item.label) },
-                        label = { Text(item.label, fontSize = 11.sp, maxLines = 1) }
+                        label = { Text(item.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                     )
                 }
             }

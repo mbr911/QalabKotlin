@@ -60,27 +60,31 @@ class Prefs(ctx: Context) {
     var overdueDays by mutableStateOf(sp.getInt("overdueDays", 0))
     var backupReminder by mutableStateOf(sp.getBoolean("backupReminder", false))
     var unfinishedReminder by mutableStateOf(sp.getBoolean("unfinishedReminder", false))
-    var arabicDigits by mutableStateOf(sp.getBoolean("arabicDigits", false))
     var dateYmd by mutableStateOf(sp.getBoolean("dateYmd", false))
     var defaultThisMonth by mutableStateOf(sp.getBoolean("defaultThisMonth", false))
-    var compactUi by mutableStateOf(sp.getBoolean("compactUi", false))
     var reminderTemplate by mutableStateOf(sp.getString("reminderTpl", DEFAULT_REMINDER_TEMPLATE) ?: DEFAULT_REMINDER_TEMPLATE)
 
     fun saveFeatures() {
         sp.edit()
             .putBoolean("hideMoney", hideMoney).putInt("autoLockMin", autoLockMin)
             .putInt("overdueDays", overdueDays).putBoolean("backupReminder", backupReminder)
-            .putBoolean("unfinishedReminder", unfinishedReminder).putBoolean("arabicDigits", arabicDigits)
+            .putBoolean("unfinishedReminder", unfinishedReminder)
             .putBoolean("dateYmd", dateYmd).putBoolean("defaultThisMonth", defaultThisMonth)
-            .putBoolean("compactUi", compactUi).putString("reminderTpl", reminderTemplate)
+            .putString("reminderTpl", reminderTemplate)
             .apply()
         applyFeatureGlobals()
     }
 
     fun applyFeatureGlobals() {
         moneyHidden = hideMoney
-        digitsArabic = arabicDigits
         dateYmdOrder = dateYmd
+    }
+
+    /** مرة واحدة: يثبّت لون السمة الحالي بعد أن صار خيار الألوان الديناميكية فعّالاً */
+    fun migrateColors() {
+        if (sp.getBoolean("colorsMigrated", false)) return
+        if (materialEnabled) updateMaterialColors(false)
+        sp.edit().putBoolean("colorsMigrated", true).apply()
     }
 
     fun saveGeneral() {

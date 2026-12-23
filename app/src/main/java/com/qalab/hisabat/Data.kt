@@ -104,11 +104,9 @@ object AppState {
 fun toast(ctx: Context, s: String) = Toast.makeText(ctx, ar(s), Toast.LENGTH_SHORT).show()
 fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(10)
 fun nowStr(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).format(Date())
-fun fmtFull(n: Double): String = localDigits(String.format(Locale.US, "%,.0f", n))
+fun fmtFull(n: Double): String = String.format(Locale.US, "%,.0f", n)
 
-fun fmt(n: Double): String = localDigits(fmtRaw(n))
-
-private fun fmtRaw(n: Double): String {
+fun fmt(n: Double): String {
     val absVal = Math.abs(n)
     val sign = if (n < 0) "-" else ""
     return when {
@@ -458,12 +456,12 @@ class Repo(private val ctx: Context) {
         return data.toJson().put("images", im).toString()
     }
 
-    fun saveToDownloads(name: String, content: String): Boolean = try {
+    fun saveToDownloads(name: String, content: String, mime: String = "application/json"): Boolean = try {
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (Build.VERSION.SDK_INT >= 29) {
             val v = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
-                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.MIME_TYPE, mime)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             }
             val u = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw java.io.IOException("تعذّر إنشاء الملف")

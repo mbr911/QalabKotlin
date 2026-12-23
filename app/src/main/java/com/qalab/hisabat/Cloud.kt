@@ -246,6 +246,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 val token = withContext(Dispatchers.IO) { CloudBackup.silentToken(app) }
                 val message = withContext(Dispatchers.IO) { CloudBackup.backup(app, repo, token) }
                 p.setStatus(message)
+                if (message.startsWith("✓")) p.markBackup()
             } catch (e: DriveAuthorizationRequiredException) {
                 googleNeedsReauth = true
                 p.setStatus("⚠ GOOGLE_REAUTH_REQUIRED: صلاحية Google Drive انتهت. افتح إعدادات النسخ واضغط إعادة ربط Google Drive.")
@@ -275,6 +276,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                         }
                     }
                     p.updateTelegramStatus(result)
+                    if (result.startsWith("✓")) p.markBackup()
                 }
             } catch (e: Exception) {
                 p.updateTelegramStatus("⚠ فشل نسخ Telegram: " + (e.message ?: "تحقق من الاتصال"))

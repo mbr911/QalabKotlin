@@ -199,6 +199,15 @@ object AppUpdater {
         false
     }
 
+    /** يلغي التنزيل ويحذف الملفات وبيانات الإصدار المخزنة للبدء من الصفر */
+    suspend fun reset(context: Context): Unit = withContext(Dispatchers.IO) {
+        val manager = WorkManager.getInstance(context.applicationContext)
+        manager.cancelUniqueWork(AppUpdateWorker.WORK_NAME).result.get()
+        manager.pruneWork().result.get()
+        File(context.applicationContext.filesDir, "updates").listFiles()?.forEach { it.delete() }
+        cacheUpdate(context, null)
+    }
+
     fun download(context: Context, update: AppUpdate) {
         val request = OneTimeWorkRequestBuilder<AppUpdateWorker>()
             .setInputData(workDataOf(
