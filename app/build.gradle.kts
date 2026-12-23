@@ -25,8 +25,8 @@ android {
         minSdk = 26
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.6.3"
+        versionCode = 21
+        versionName = "1.6.6"
     }
     signingConfigs {
         if (keystorePropsFile.exists()) {
